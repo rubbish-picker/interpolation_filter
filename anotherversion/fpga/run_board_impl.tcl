@@ -11,9 +11,10 @@ read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rt
 read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/fpga/top_module.v}
 read_xdc {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/fpga/board_ad_da.xdc}
 synth_design -top interpolation_filter_top -part xc7a35tfgg484-2
-opt_design
-place_design
-route_design
+opt_design -directive Explore
+place_design -directive ExtraNetDelay_high
+phys_opt_design -directive AggressiveExplore
+route_design -directive Explore
 report_utilization -file {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/fpga/board_utilization.rpt}
 report_timing_summary -file {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/fpga/board_timing.rpt}
 report_route_status -file {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/fpga/board_route_status.rpt}

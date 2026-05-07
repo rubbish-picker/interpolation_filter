@@ -44,6 +44,8 @@ requirement.jpg
 
 reference
 anotherversion/fpga/*.bit
+anotherversion/fpga/board_vivado_project/
+anotherversion/fpga/smoke/
 anotherversion/fpga/*_utilization.rpt
 anotherversion/fpga/*_timing.rpt
 __pycache__/

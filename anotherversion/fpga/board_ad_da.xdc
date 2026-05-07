@@ -1,6 +1,9 @@
 ## Contest board constraints for XC7A35T-2FGG484C
 ## External interface: AD9280 / AD9708 parallel AD/DA board
 
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]
+
 set_property PACKAGE_PIN Y18 [get_ports clk]
 set_property IOSTANDARD LVCMOS33 [get_ports clk]
 create_clock -period 20.000 -name clk [get_ports clk]
