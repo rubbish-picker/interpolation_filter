@@ -40,13 +40,13 @@ module interp_44k1_128x_fir_tb;
             in_count = in_count + 1;
             @(posedge clk);
             din_valid <= 1'b0;
-            din <= '0;
+            din <= 1'b0;
         end
     endtask
 
     initial begin
         rst_n = 1'b0;
-        din = '0;
+        din = 1'b0;
         din_valid = 1'b0;
         in_count = 0;
         out_count = 0;
