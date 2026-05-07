@@ -21,6 +21,16 @@ cfg.quant.data_bits = 24;
 cfg.quant.data_frac_bits = 23;
 cfg.quant.acc_guard_bits = 8;
 
+if exist('CFG_OUT_DIR', 'var') && ~isempty(CFG_OUT_DIR)
+    cfg.out_dir = CFG_OUT_DIR;
+end
+if exist('CFG_ENABLE_PLOTS', 'var') && ~isempty(CFG_ENABLE_PLOTS)
+    cfg.enable_plots = logical(CFG_ENABLE_PLOTS);
+end
+if exist('CFG_EXPORT_COEFF', 'var') && ~isempty(CFG_EXPORT_COEFF)
+    cfg.export_coeff = logical(CFG_EXPORT_COEFF);
+end
+
 if ~exist(cfg.out_dir, 'dir')
     mkdir(cfg.out_dir);
 end

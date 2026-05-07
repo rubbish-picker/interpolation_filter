@@ -31,7 +31,13 @@ anotherversion/postsim/compile_simlib_strict.tcl
 anotherversion/postsim/last_*output.txt
 anotherversion/postsim/interp_*_timesim.v
 anotherversion/postsim/interp_*_timesim.sdf
+anotherversion/postsim/postsim_regression_summary.csv
+anotherversion/postsim/plots/
+anotherversion/results/audit_summary.csv
+anotherversion/results/design_meta_*.mat
+anotherversion/results/response_*.png
 
 # Local source images kept outside git; readable OCR text is tracked instead.
 image.png
 requirement.jpg
+*.rpt
