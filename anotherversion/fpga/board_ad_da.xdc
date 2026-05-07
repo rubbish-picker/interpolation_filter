@@ -1,0 +1,42 @@
+## Contest board constraints for XC7A35T-2FGG484C
+## External interface: AD9280 / AD9708 parallel AD/DA board
+
+set_property PACKAGE_PIN Y18 [get_ports clk]
+set_property IOSTANDARD LVCMOS33 [get_ports clk]
+create_clock -period 20.000 -name clk [get_ports clk]
+
+## Reset key on FPGA core board, active low.
+set_property PACKAGE_PIN U22 [get_ports rst_n]
+set_property IOSTANDARD LVCMOS33 [get_ports rst_n]
+
+## AD9280 input, offset-binary data.
+set_property PACKAGE_PIN G22 [get_ports {ad_data[0]}]
+set_property PACKAGE_PIN W4  [get_ports {ad_data[1]}]
+set_property PACKAGE_PIN G20 [get_ports {ad_data[2]}]
+set_property PACKAGE_PIN F20 [get_ports {ad_data[3]}]
+set_property PACKAGE_PIN K21 [get_ports {ad_data[4]}]
+set_property PACKAGE_PIN D21 [get_ports {ad_data[5]}]
+set_property PACKAGE_PIN E21 [get_ports {ad_data[6]}]
+set_property PACKAGE_PIN D20 [get_ports {ad_data[7]}]
+set_property PACKAGE_PIN D14 [get_ports ad_clk]
+set_property PACKAGE_PIN E17 [get_ports ad_otr]
+set_property IOSTANDARD LVCMOS33 [get_ports {ad_data[*]}]
+set_property IOSTANDARD LVCMOS33 [get_ports ad_clk]
+set_property IOSTANDARD LVCMOS33 [get_ports ad_otr]
+
+## AD9708 output, offset-binary data.
+set_property PACKAGE_PIN J14 [get_ports da_clk]
+set_property PACKAGE_PIN H19 [get_ports {da_data[0]}]
+set_property PACKAGE_PIN D19 [get_ports {da_data[1]}]
+set_property PACKAGE_PIN H18 [get_ports {da_data[2]}]
+set_property PACKAGE_PIN G18 [get_ports {da_data[3]}]
+set_property PACKAGE_PIN E18 [get_ports {da_data[4]}]
+set_property PACKAGE_PIN E13 [get_ports {da_data[5]}]
+set_property PACKAGE_PIN C14 [get_ports {da_data[6]}]
+set_property PACKAGE_PIN C17 [get_ports {da_data[7]}]
+set_property IOSTANDARD LVCMOS33 [get_ports da_clk]
+set_property IOSTANDARD LVCMOS33 [get_ports {da_data[*]}]
+
+## User LED on function board.
+set_property PACKAGE_PIN U18 [get_ports led]
+set_property IOSTANDARD LVCMOS33 [get_ports led]

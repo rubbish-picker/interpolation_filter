@@ -1,94 +1,94 @@
 # interpolation_filter
 
-最小可复现版本，仅保留：
+Minimum reproducible project for the audio interpolation FIR design.
 
-- MATLAB 设计脚本
-- 6 组 RTL 与行为仿真 testbench
-- 系数导出结果 `coeff_*.csv`
-- Vivado post-impl 导出 TCL
-- ModelSim SDF 回标 timing testbench
+## Hardware Target
 
-## 目录
+The contest FPGA board uses:
 
-- `anotherversion/interp_filter_project.m`：滤波器设计/审计/系数导出
-- `anotherversion/rtl/`：44.1k / 48k，4x / 8x / 128x RTL 与行为仿真 tb
-- `anotherversion/fpga/top_module.v`：顶层选择封装
-- `anotherversion/results/coeff_*.csv`：MATLAB 导出的最小系数文件
-- `anotherversion/postsim/run_postimpl*.tcl`：Vivado 综合布局布线并导出 timesim/sdf
-- `anotherversion/postsim/*_timing_tb.v`：ModelSim SDF 回标后仿 tb
-- `anotherversion/tools/run_postsim_regression.py`：后仿回归脚本
+- FPGA: `XC7A35T-2FGG484C`
+- Vivado part: `xc7a35tfgg484-2`
+- On-board oscillator: 50 MHz or 20 MHz, depending on board population
 
-## 复现环境
+All post-implementation scripts in `anotherversion/postsim/` target
+`xc7a35tfgg484-2`.
 
-- MATLAB（需 `firpmord` / `firpm` / `kaiserord` 等信号处理函数）
+## Contents
+
+- `anotherversion/interp_filter_project.m`: MATLAB design, audit, and coefficient export
+- `anotherversion/rtl/`: RTL and behavioral testbenches for 44.1 kHz / 48 kHz and 4x / 8x / 128x modes
+- `anotherversion/fpga/top_module.v`: simple FPGA wrapper for bring-up
+- `anotherversion/results/coeff_*.csv`: exported FIR coefficients
+- `anotherversion/postsim/run_postimpl*.tcl`: Vivado post-implementation netlist/SDF export scripts
+- `anotherversion/postsim/*_timing_tb.v`: timing testbenches for SDF simulation
+- `anotherversion/tools/run_postsim_regression.py`: ModelSim SDF regression helper
+- `anotherversion/tools/generate_postsim_plots.py`: post-simulation plot generator
+
+## Required Tools
+
+- MATLAB with signal-processing FIR design functions such as `firpmord`, `firpm`, and `kaiserord`
 - Vivado 2018.3
 - ModelSim SE 10.5
 
-如本机安装路径不同，请先修改：
+If local install paths differ, update these constants in
+`anotherversion/tools/run_postsim_regression.py`:
 
-- `anotherversion/tools/run_postsim_regression.py`
-  - `MODELSIM_BIN`
-  - `MODELSIM_LICENSE`
-  - `VIVADO_VERILOG`
+- `MODELSIM_BIN`
+- `MODELSIM_LICENSE`
+- `VIVADO_VERILOG`
 
-## 复现步骤
+## Reproduce
 
-### 1. 重新生成系数
+### 1. Regenerate Coefficients
 
-在 MATLAB 中进入：
-
-- `anotherversion/`
-
-运行：
+Open MATLAB in `anotherversion/` and run:
 
 ```matlab
 interp_filter_project
 ```
 
-会重新生成 `results/coeff_*.csv`。
+This regenerates `results/coeff_*.csv`.
 
-### 2. 行为仿真
+### 2. Run Behavioral Simulation
 
-示例（Icarus Verilog）：
+Example with Icarus Verilog:
 
 ```powershell
 iverilog -g2012 -o sim.out anotherversion/rtl/interp_44k1_4x_fir.v anotherversion/rtl/interp_44k1_4x_fir_tb.v
 vvp sim.out
 ```
 
-其它 5 组配置同理。
+The other five configurations are run the same way.
 
-### 3. Vivado 导出 post-impl 网表与 SDF
+### 3. Run Vivado Post-Implementation Export
 
-示例：
-
-```powershell
-vivado -mode batch -source anotherversion/postsim/run_postimpl_44k1_4x.tcl
-```
-
-会生成对应的 timesim / sdf / report（这些大文件默认不进 git）。
-
-### 4. ModelSim SDF 回标后仿
-
-统一回归：
+Example:
 
 ```powershell
-python anotherversion/tools/run_postsim_regression.py
+D:\softwares\vivado_green\vivado\2018.3\bin\vivado.bat -mode batch -source anotherversion/postsim/run_postimpl_44k1_4x.tcl
 ```
 
-脚本会：
+Generated `timesim.v`, `timesim.sdf`, and reports are local build outputs and are ignored by git.
 
-- 编译 Vivado primitive / glbl
-- 编译 post-impl 网表与 timing tb
-- 做 SDF backannotation
-- 比对软件参考输出
+### 4. Run ModelSim SDF Simulation
 
-## git 保留原则
+```powershell
+python anotherversion/tools/run_postsim_regression.py --compile --run
+```
 
-仓库只保留“别人拿到后能重新生成结果”的最小输入与脚本；
-以下内容默认不进 git：
+The script compiles Vivado primitives, compiles the post-implementation netlist and timing testbench, applies SDF backannotation, and compares the output with the software reference.
 
-- Vivado / ModelSim / XSim 工作目录
-- timesim / sdf 导出物
-- 各类 `.log` / `.jou` / `transcript`
-- 临时图、缓存、回归输出文本
+### 5. Generate Post-Simulation Plots
+
+```powershell
+python anotherversion/tools/generate_postsim_plots.py
+```
+
+Plots are written to `anotherversion/postsim/plots/` and ignored by git.
+
+## Notes
+
+The board IO table includes high-speed AD/DA signals (`AD_D[7:0]`, `AD_CLK`,
+`DA_D[7:0]`, `DA_CLK`). The current FIR core verification is independent of a
+specific board IO wrapper. A final board demo should add an XDC and top-level IO
+mapping that matches the chosen external interface.

@@ -1,5 +1,5 @@
 read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/interp_44k1_4x_fir.v}
-synth_design -top interp_44k1_4x_fir -part xc7a35tcsg324-1
+synth_design -top interp_44k1_4x_fir -part xc7a35tfgg484-2
 create_clock -period 40.000 -name clk [get_ports clk]
 opt_design
 place_design

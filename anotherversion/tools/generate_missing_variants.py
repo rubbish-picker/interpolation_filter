@@ -576,7 +576,7 @@ def tcl_text(cfg):
     mode = cfg["mode"]
     mod = f"interp_{tag}_{mode}x_fir"
     return f"""read_verilog {{c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/{mod}.v}}
-synth_design -top {mod} -part xc7a35tcsg324-1
+synth_design -top {mod} -part xc7a35tfgg484-2
 create_clock -period 40.000 -name clk [get_ports clk]
 opt_design
 place_design
