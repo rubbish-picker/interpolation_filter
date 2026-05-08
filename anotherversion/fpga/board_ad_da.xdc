@@ -43,3 +43,16 @@ set_property IOSTANDARD LVCMOS33 [get_ports {da_data[*]}]
 ## User LED on function board.
 set_property PACKAGE_PIN U18 [get_ports led]
 set_property IOSTANDARD LVCMOS33 [get_ports led]
+
+## 4x4 matrix keypad. Keys 0..5 select the six FIR modes.
+set_property PACKAGE_PIN W21 [get_ports {key_row[0]}]
+set_property PACKAGE_PIN R19 [get_ports {key_row[1]}]
+set_property PACKAGE_PIN T20 [get_ports {key_row[2]}]
+set_property PACKAGE_PIN P19 [get_ports {key_row[3]}]
+set_property PACKAGE_PIN T21 [get_ports {key_col[0]}]
+set_property PACKAGE_PIN U21 [get_ports {key_col[1]}]
+set_property PACKAGE_PIN V22 [get_ports {key_col[2]}]
+set_property PACKAGE_PIN W22 [get_ports {key_col[3]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {key_row[*]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {key_col[*]}]
+set_property PULLUP true [get_ports {key_row[*]}]

@@ -18,6 +18,7 @@ xilinx_vip/
 *.pb
 *.backup.jou
 *.backup.log
+*.txt
 transcript
 
 anotherversion/rtl/*.out

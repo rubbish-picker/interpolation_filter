@@ -8,6 +8,11 @@ set bit_path [file join $origin_dir interpolation_filter_top.bit]
 create_project -force board_vivado_project $proj_dir -part xc7a35tfgg484-2
 set_property target_language Verilog [current_project]
 
+add_files -fileset sources_1 [file join $root_dir anotherversion rtl interp_44k1_4x_fir.v]
+add_files -fileset sources_1 [file join $root_dir anotherversion rtl interp_44k1_8x_fir.v]
+add_files -fileset sources_1 [file join $root_dir anotherversion rtl interp_44k1_128x_fir.v]
+add_files -fileset sources_1 [file join $root_dir anotherversion rtl interp_48k_4x_fir.v]
+add_files -fileset sources_1 [file join $root_dir anotherversion rtl interp_48k_8x_fir.v]
 add_files -fileset sources_1 [file join $root_dir anotherversion rtl interp_48k_128x_fir.v]
 add_files -fileset sources_1 [file join $root_dir anotherversion fpga top_module.v]
 add_files -fileset constrs_1 [file join $root_dir anotherversion fpga board_ad_da.xdc]

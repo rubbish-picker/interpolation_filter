@@ -7,6 +7,11 @@ foreach arg $argv {
     }
 }
 
+read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/interp_44k1_4x_fir.v}
+read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/interp_44k1_8x_fir.v}
+read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/interp_44k1_128x_fir.v}
+read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/interp_48k_4x_fir.v}
+read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/interp_48k_8x_fir.v}
 read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/rtl/interp_48k_128x_fir.v}
 read_verilog {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/fpga/top_module.v}
 read_xdc {c:/Users/27940/Desktop/math/interpolation_filter/anotherversion/fpga/board_ad_da.xdc}
