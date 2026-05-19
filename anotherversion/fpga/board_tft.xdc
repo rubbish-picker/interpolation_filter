@@ -1,0 +1,75 @@
+## Contest board constraints for XC7A35T-2FGG484C
+## Internal-source interpolation filter demo with 16-bit parallel TFT output.
+
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]
+
+set_property PACKAGE_PIN Y18 [get_ports clk]
+set_property IOSTANDARD LVCMOS33 [get_ports clk]
+create_clock -period 20.000 -name clk [get_ports clk]
+
+## Reset key on FPGA core board, active low.
+set_property PACKAGE_PIN U22 [get_ports rst_n]
+set_property IOSTANDARD LVCMOS33 [get_ports rst_n]
+
+## User LED on function board.
+set_property PACKAGE_PIN U18 [get_ports led]
+set_property IOSTANDARD LVCMOS33 [get_ports led]
+
+## 4x4 matrix keypad. Keys 0..5 select the six FIR modes.
+set_property PACKAGE_PIN W21 [get_ports {key_row[0]}]
+set_property PACKAGE_PIN R19 [get_ports {key_row[1]}]
+set_property PACKAGE_PIN T20 [get_ports {key_row[2]}]
+set_property PACKAGE_PIN P19 [get_ports {key_row[3]}]
+set_property PACKAGE_PIN T21 [get_ports {key_col[0]}]
+set_property PACKAGE_PIN U21 [get_ports {key_col[1]}]
+set_property PACKAGE_PIN V22 [get_ports {key_col[2]}]
+set_property PACKAGE_PIN W22 [get_ports {key_col[3]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {key_row[*]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {key_col[*]}]
+set_property PULLUP true [get_ports {key_row[*]}]
+
+## TFT 16-bit 8080-style parallel bus.
+## Source: reference/硬件资料/ABC平台IO引脚分配表-V1.10.xlsx, sheet FPGA.
+set_property PACKAGE_PIN P16 [get_ports {tft_data[0]}]
+set_property PACKAGE_PIN R16 [get_ports {tft_data[1]}]
+set_property PACKAGE_PIN P15 [get_ports {tft_data[2]}]
+set_property PACKAGE_PIN R14 [get_ports {tft_data[3]}]
+set_property PACKAGE_PIN P14 [get_ports {tft_data[4]}]
+set_property PACKAGE_PIN V7  [get_ports {tft_data[5]}]
+set_property PACKAGE_PIN W7  [get_ports {tft_data[6]}]
+set_property PACKAGE_PIN Y8  [get_ports {tft_data[7]}]
+set_property PACKAGE_PIN V8  [get_ports {tft_data[8]}]
+set_property PACKAGE_PIN T5  [get_ports {tft_data[9]}]
+set_property PACKAGE_PIN U7  [get_ports {tft_data[10]}]
+set_property PACKAGE_PIN Y7  [get_ports {tft_data[11]}]
+set_property PACKAGE_PIN U6  [get_ports {tft_data[12]}]
+set_property PACKAGE_PIN Y6  [get_ports {tft_data[13]}]
+## The IO table repeats IO_L18P_T2_34 for TFT_D13/TFT_D14.  The N-side mate is
+## used for D14 here, matching the Artix-7 package pair.
+set_property PACKAGE_PIN AA6 [get_ports {tft_data[14]}]
+set_property PACKAGE_PIN W5  [get_ports {tft_data[15]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {tft_data[*]}]
+
+set_property PACKAGE_PIN R17 [get_ports tft_rd]
+set_property PACKAGE_PIN Y19 [get_ports tft_wr]
+set_property PACKAGE_PIN R18 [get_ports tft_rs]
+set_property PACKAGE_PIN W20 [get_ports tft_cs]
+set_property PACKAGE_PIN P17 [get_ports tft_rst]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_rd]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_wr]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_rs]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_cs]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_rst]
+
+## Capacitive-touch pins are kept idle in the first TFT display build.
+set_property PACKAGE_PIN Y21 [get_ports tft_ct_scl]
+set_property PACKAGE_PIN T18 [get_ports tft_ct_sda]
+set_property PACKAGE_PIN U20 [get_ports tft_ct_int]
+set_property PACKAGE_PIN V20 [get_ports tft_ct_rst]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_ct_scl]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_ct_sda]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_ct_int]
+set_property IOSTANDARD LVCMOS33 [get_ports tft_ct_rst]
+set_property PULLUP true [get_ports tft_ct_sda]
+set_property PULLUP true [get_ports tft_ct_int]
