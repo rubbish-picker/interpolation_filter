@@ -12,6 +12,19 @@ create_clock -period 20.000 -name clk [get_ports clk]
 set_property PACKAGE_PIN U22 [get_ports rst_n]
 set_property IOSTANDARD LVCMOS33 [get_ports rst_n]
 
+## AD9708 output, offset-binary data for oscilloscope verification.
+set_property PACKAGE_PIN J14 [get_ports da_clk]
+set_property PACKAGE_PIN H19 [get_ports {da_data[0]}]
+set_property PACKAGE_PIN D19 [get_ports {da_data[1]}]
+set_property PACKAGE_PIN H18 [get_ports {da_data[2]}]
+set_property PACKAGE_PIN G18 [get_ports {da_data[3]}]
+set_property PACKAGE_PIN E18 [get_ports {da_data[4]}]
+set_property PACKAGE_PIN E13 [get_ports {da_data[5]}]
+set_property PACKAGE_PIN C14 [get_ports {da_data[6]}]
+set_property PACKAGE_PIN C17 [get_ports {da_data[7]}]
+set_property IOSTANDARD LVCMOS33 [get_ports da_clk]
+set_property IOSTANDARD LVCMOS33 [get_ports {da_data[*]}]
+
 ## User LED on function board.
 set_property PACKAGE_PIN U18 [get_ports led]
 set_property IOSTANDARD LVCMOS33 [get_ports led]

@@ -20,6 +20,16 @@ read_verilog [file join $root_dir anotherversion fpga top_module_tft.v]
 read_xdc [file join $root_dir anotherversion fpga board_tft.xdc]
 
 synth_design -top interpolation_filter_tft_top -part xc7a35tfgg484-2
+
+# The TFT driver keeps pixel_x/pixel_y stable for four clocks before latching
+# pixel_rgb, so the rich renderer is a real multi-cycle display path.
+set render_rgb_regs [get_cells -hierarchical -regexp {.*u_tft/pixel_rgb_latched_reg\[.*\]}]
+puts "TFT render RGB multicycle endpoints: [llength $render_rgb_regs]"
+if {[llength $render_rgb_regs] > 0} {
+    set_multicycle_path -setup 4 -to $render_rgb_regs
+    set_multicycle_path -hold 3 -to $render_rgb_regs
+}
+
 opt_design -directive Explore
 place_design -directive ExtraNetDelay_high
 phys_opt_design -directive AggressiveExplore
