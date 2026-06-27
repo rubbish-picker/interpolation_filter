@@ -1,4 +1,5 @@
 .Xil/
+.codex_tmp/
 .cxl.ip/
 xsim.dir/
 xilinx_vip/
@@ -18,6 +19,7 @@ xilinx_vip/
 *.pb
 *.backup.jou
 *.backup.log
+usage_statistics_webtalk.*
 *.txt
 transcript
 
@@ -45,6 +47,10 @@ requirement.jpg
 
 reference
 anotherversion/fpga/*.bit
+anotherversion/fpga/*.mcs
+anotherversion/fpga/*.prm
+anotherversion/fpga/*.dcp
+anotherversion/fpga/*.ltx
 anotherversion/fpga/board_vivado_project/
 anotherversion/fpga/smoke/
 anotherversion/fpga/*_utilization.rpt

@@ -16,7 +16,14 @@ set_property IOSTANDARD LVCMOS33 [get_ports rst_n]
 set_property PACKAGE_PIN U18 [get_ports led]
 set_property IOSTANDARD LVCMOS33 [get_ports led]
 
-## 4x4 matrix keypad. Keys 0..5 select the six FIR modes.
+## Buzzer on function board. Keep it disabled during the TFT demo.
+set_property PACKAGE_PIN U17 [get_ports beep]
+set_property IOSTANDARD LVCMOS33 [get_ports beep]
+set_property DRIVE 16 [get_ports beep]
+set_property PULLUP true [get_ports beep]
+
+## 4x4 matrix keypad on the smart speaker area.
+## Source: reference/硬件资料/ABC平台IO引脚分配表-V1.10.xlsx, sheet FPGA rows KR/KC.
 set_property PACKAGE_PIN W21 [get_ports {key_row[0]}]
 set_property PACKAGE_PIN R19 [get_ports {key_row[1]}]
 set_property PACKAGE_PIN T20 [get_ports {key_row[2]}]

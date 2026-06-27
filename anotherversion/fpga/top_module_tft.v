@@ -4,12 +4,12 @@
 // Board demo top without external AD/DA.
 //
 // Flow:
-//   internal 1 kHz test source -> selected interpolation FIR -> waveform capture
+//   internal 100 Hz test source -> selected interpolation FIR -> waveform capture
 //   -> 16-bit 8080-style TFT display.
 //
 // The TFT is used as a slow visualization surface.  It does not consume every
 // interpolated sample directly; the capture logic compresses each input-sample
-// interval into min/max display points for a 320-pixel-wide waveform.
+// interval into display points for a 480-pixel-wide waveform.
 //==============================================================================
 
 module interpolation_filter_tft_top #(
@@ -36,6 +36,7 @@ module interpolation_filter_tft_top #(
     input  wire                 tft_ct_int,
     output wire                 tft_ct_rst,
 
+    output wire                 beep,
     output reg                  led
 );
 
@@ -45,8 +46,8 @@ module interpolation_filter_tft_top #(
     localparam [NCO_BITS-1:0] NCO_IN_48K =
         ((48000 * NCO_SCALE) + (CLK_HZ / 2)) / CLK_HZ;
 
-    localparam [31:0] TONE_INC_44K1 = ((1000 * 64'd4294967296) + 22050) / 44100;
-    localparam [31:0] TONE_INC_48K  = ((1000 * 64'd4294967296) + 24000) / 48000;
+    localparam [31:0] TONE_INC_44K1 = ((100 * 64'd4294967296) + 22050) / 44100;
+    localparam [31:0] TONE_INC_48K  = ((100 * 64'd4294967296) + 24000) / 48000;
 
     localparam [15:0] C_BLACK  = 16'h0000;
     localparam [15:0] C_BG     = 16'h0841;
@@ -57,13 +58,23 @@ module interpolation_filter_tft_top #(
     localparam [15:0] C_CYAN   = 16'h07FF;
     localparam [15:0] C_YELLOW = 16'hFFE0;
     localparam [15:0] C_BLUE   = 16'h001F;
+    localparam [15:0] C_PANEL  = 16'h1042;
+    localparam [15:0] C_DIM    = 16'h18E3;
+    localparam [15:0] C_LINE   = 16'h04B3;
+
+    localparam integer TFT_W = 480;
+    localparam integer TFT_H = 320;
 
     reg [2:0] mode_sel_active;
     reg [2:0] key_mode;
     reg [15:0] key_scan_cnt;
     reg [1:0] key_col_idx;
+    reg [3:0] key_sample_now;
+    reg [3:0] key_frame_sample;
+    reg [3:0] key_frame_final;
     reg [3:0] key_candidate_last;
     reg [2:0] key_stable_cnt;
+    reg       key_pressed_latched;
     reg       soft_rst;
 
     reg [NCO_BITS-1:0] input_phase;
@@ -136,12 +147,12 @@ module interpolation_filter_tft_top #(
     wire valid_to_48k_8x    = fir_din_valid && active_mode_48k_8x;
     wire valid_to_48k_128x  = fir_din_valid && active_mode_48k_128x;
 
-    reg [7:0] input_wave_y [0:319];
-    reg [7:0] output_min_y [0:319];
-    reg [7:0] output_max_y [0:319];
+    reg [8:0] input_wave_y [0:TFT_W-1];
+    reg [8:0] output_min_y [0:TFT_W-1];
+    reg [8:0] output_max_y [0:TFT_W-1];
     reg [8:0] capture_x;
-    reg [7:0] out_curr_min_y;
-    reg [7:0] out_curr_max_y;
+    reg [8:0] out_curr_min_y;
+    reg [8:0] out_curr_max_y;
     reg       out_curr_seen;
 
     reg [31:0] sec_cnt;
@@ -153,7 +164,10 @@ module interpolation_filter_tft_top #(
     reg        warm_latched;
 
     wire [8:0] tft_x;
-    wire [7:0] tft_y;
+    wire [8:0] tft_y;
+    wire [8:0] fir_dout_y;
+    wire [9:0] wave_read_sum;
+    wire [8:0] wave_read_x;
     reg  [15:0] pixel_rgb;
 
     integer i;
@@ -161,7 +175,12 @@ module interpolation_filter_tft_top #(
     assign tft_ct_scl = 1'b1;
     assign tft_ct_sda = 1'bz;
     assign tft_ct_rst = rst_n;
+    assign beep = 1'b1;
     wire unused_ct_int = tft_ct_int;
+    assign fir_dout_y = sample_to_y_with_gain(fir_dout, ratio_for_mode(mode_sel_active), 9'd236, 9'd172, 9'd300);
+    assign wave_read_sum = {1'b0, tft_x} + {1'b0, capture_x};
+    assign wave_read_x = (wave_read_sum >= 10'd480) ?
+        (wave_read_sum - 10'd480) : wave_read_sum[8:0];
 
     function automatic [2:0] sanitize_mode;
         input [2:0] raw_mode;
@@ -195,6 +214,47 @@ module interpolation_filter_tft_top #(
         end
     endfunction
 
+    function automatic input_draw_col;
+        input [8:0] x;
+        begin
+            input_draw_col = (x[3:0] == 4'd0) || (x[3:0] == 4'd1) || (x[3:0] == 4'd15);
+        end
+    endfunction
+
+    function automatic output_draw_col;
+        input [2:0] mode;
+        input [8:0] x;
+        begin
+            case (ratio_for_mode(mode))
+                8'd4:  output_draw_col = (x[1:0] == 2'd0);
+                8'd8:  output_draw_col = (x[0] == 1'b0);
+                default: output_draw_col = 1'b1;
+            endcase
+        end
+    endfunction
+
+    function automatic between_y;
+        input [8:0] y;
+        input [8:0] a;
+        input [8:0] b;
+        begin
+            between_y = ((a <= b) && (y >= a) && (y <= b)) ||
+                        ((a >  b) && (y >= b) && (y <= a));
+        end
+    endfunction
+
+    function automatic [3:0] active_low_line;
+        input [1:0] idx;
+        begin
+            case (idx)
+                2'd0: active_low_line = 4'b1110;
+                2'd1: active_low_line = 4'b1101;
+                2'd2: active_low_line = 4'b1011;
+                default: active_low_line = 4'b0111;
+            endcase
+        end
+    endfunction
+
     function automatic [3:0] key_from_scan;
         input [1:0] col;
         input [3:0] rows;
@@ -212,33 +272,91 @@ module interpolation_filter_tft_top #(
         end
     endfunction
 
-    function automatic signed [DATA_BITS-1:0] triangle_sample;
-        input [31:0] phase;
-        reg [15:0] mag;
-        reg signed [16:0] centered;
+    function automatic [2:0] mode_from_key;
+        input [3:0] key;
         begin
-            mag = phase[31] ? ~phase[30:15] : phase[30:15];
-            centered = $signed({1'b0, mag}) - 17'sd32768;
-            triangle_sample = {{1{centered[16]}}, centered[16:0], 6'd0};
+            case (key)
+                4'd0:  mode_from_key = 3'd0;
+                4'd4:  mode_from_key = 3'd1;
+                4'd8:  mode_from_key = 3'd2;
+                4'd12: mode_from_key = 3'd3;
+                4'd1:  mode_from_key = 3'd4;
+                4'd5:  mode_from_key = 3'd5;
+                default: mode_from_key = 3'd7;
+            endcase
         end
     endfunction
 
-    function automatic [7:0] sample_to_y;
+    function automatic signed [DATA_BITS-1:0] sine_sample;
+        input [31:0] phase;
+        reg [15:0] mag;
+        reg [3:0] idx;
+        reg signed [23:0] scaled;
+        begin
+            idx = phase[30] ? ~phase[29:26] : phase[29:26];
+            case (idx)
+                4'd0:  mag = 16'd0;
+                4'd1:  mag = 16'd3212;
+                4'd2:  mag = 16'd6393;
+                4'd3:  mag = 16'd9512;
+                4'd4:  mag = 16'd12539;
+                4'd5:  mag = 16'd15446;
+                4'd6:  mag = 16'd18205;
+                4'd7:  mag = 16'd20787;
+                4'd8:  mag = 16'd23170;
+                4'd9:  mag = 16'd25330;
+                4'd10: mag = 16'd27245;
+                4'd11: mag = 16'd28898;
+                4'd12: mag = 16'd30274;
+                4'd13: mag = 16'd31357;
+                4'd14: mag = 16'd32138;
+                default: mag = 16'd32610;
+            endcase
+            scaled = $signed({1'b0, mag, 7'd0});
+            sine_sample = phase[31] ? -scaled : scaled;
+        end
+    endfunction
+
+    function automatic [8:0] sample_to_y;
         input signed [DATA_BITS-1:0] sample;
-        input [7:0] center_y;
-        input [7:0] min_y;
-        input [7:0] max_y;
+        input [8:0] center_y;
+        input [8:0] min_y;
+        input [8:0] max_y;
         reg signed [8:0] amp;
         integer yy;
         begin
             amp = sample >>> 16;
-            yy = center_y - amp;
+            yy = center_y;
+            yy = yy - amp;
             if (yy < min_y)
                 sample_to_y = min_y;
             else if (yy > max_y)
                 sample_to_y = max_y;
             else
-                sample_to_y = yy[7:0];
+                sample_to_y = yy[8:0];
+        end
+    endfunction
+
+    function automatic [8:0] sample_to_y_with_gain;
+        input signed [DATA_BITS-1:0] sample;
+        input [7:0] gain;
+        input [8:0] center_y;
+        input [8:0] min_y;
+        input [8:0] max_y;
+        reg signed [DATA_BITS+8-1:0] scaled;
+        reg signed [8:0] amp;
+        integer yy;
+        begin
+            scaled = sample * $signed({1'b0, gain});
+            amp = scaled >>> 16;
+            yy = center_y;
+            yy = yy - amp;
+            if (yy < min_y)
+                sample_to_y_with_gain = min_y;
+            else if (yy > max_y)
+                sample_to_y_with_gain = max_y;
+            else
+                sample_to_y_with_gain = yy[8:0];
         end
     endfunction
 
@@ -296,7 +414,7 @@ module interpolation_filter_tft_top #(
                 3'd1: begin
                     case (pos)
                         0:text_char="M";
-                        1:text_char={5'd0, mode} + "0";
+                        1:text_char={5'd0, mode} + "1";
                         3:text_char=(mode <= 3'd2) ? "4" : "4";
                         4:text_char=(mode <= 3'd2) ? "4" : "8";
                         5:text_char="K";
@@ -324,16 +442,28 @@ module interpolation_filter_tft_top #(
                         default:text_char=" ";
                     endcase
                 end
+                3'd4: begin
+                    case (pos)
+                        0:text_char="I"; 1:text_char="N";
+                        default:text_char=" ";
+                    endcase
+                end
+                3'd5: begin
+                    case (pos)
+                        0:text_char="O"; 1:text_char="U"; 2:text_char="T";
+                        default:text_char=" ";
+                    endcase
+                end
                 default: text_char = " ";
             endcase
         end
     endfunction
 
-    function automatic text_pixel;
+    function automatic text_pixel1;
         input [8:0] x;
-        input [7:0] y;
+        input [8:0] y;
         input [8:0] x0;
-        input [7:0] y0;
+        input [8:0] y0;
         input [2:0] text_id;
         input [2:0] mode;
         input       pass;
@@ -345,17 +475,53 @@ module interpolation_filter_tft_top #(
         reg [7:0] ch;
         reg [4:0] bits;
         begin
-            text_pixel = 1'b0;
+            text_pixel1 = 1'b0;
             if ((x >= x0) && (y >= y0)) begin
                 lx = x - x0;
                 ly = y - y0;
-                ci = lx / 6;
-                col = lx - (ci * 6);
+                ci = lx >> 3;
+                col = lx & 7;
                 row = ly;
                 if ((ci < 32) && (col < 5) && (row < 7)) begin
                     ch = text_char(text_id, ci[5:0], mode, pass);
                     bits = font_row(ch, row[2:0]);
-                    text_pixel = bits[4-col];
+                    text_pixel1 = bits[4-col];
+                end
+            end
+        end
+    endfunction
+
+    function automatic text_pixel2;
+        input [8:0] x;
+        input [8:0] y;
+        input [8:0] x0;
+        input [8:0] y0;
+        input [2:0] text_id;
+        input [2:0] mode;
+        input       pass;
+        integer lx;
+        integer ly;
+        integer sx;
+        integer sy;
+        integer ci;
+        integer col;
+        integer row;
+        reg [7:0] ch;
+        reg [4:0] bits;
+        begin
+            text_pixel2 = 1'b0;
+            if ((x >= x0) && (y >= y0)) begin
+                lx = x - x0;
+                ly = y - y0;
+                sx = lx >> 1;
+                sy = ly >> 1;
+                ci = sx >> 3;
+                col = sx & 7;
+                row = sy;
+                if ((ci < 32) && (col < 5) && (row < 7)) begin
+                    ch = text_char(text_id, ci[5:0], mode, pass);
+                    bits = font_row(ch, row[2:0]);
+                    text_pixel2 = bits[4-col];
                 end
             end
         end
@@ -414,29 +580,45 @@ module interpolation_filter_tft_top #(
             key_scan_cnt <= 16'd0;
             key_col_idx <= 2'd0;
             key_col <= 4'b1110;
+            key_sample_now <= 4'hF;
+            key_frame_sample <= 4'hF;
+            key_frame_final <= 4'hF;
             key_candidate_last <= 4'hF;
             key_stable_cnt <= 3'd0;
+            key_pressed_latched <= 1'b0;
         end else begin
             if (key_scan_cnt == KEY_SCAN_DIV-1) begin
                 key_scan_cnt <= 16'd0;
-                if (key_from_scan(key_col_idx, key_row) == key_candidate_last) begin
-                    if (key_stable_cnt != 3'd7)
-                        key_stable_cnt <= key_stable_cnt + 3'd1;
-                end else begin
-                    key_candidate_last <= key_from_scan(key_col_idx, key_row);
-                    key_stable_cnt <= 3'd0;
+                key_sample_now = key_from_scan(key_col_idx, key_row);
+
+                if ((key_sample_now != 4'hF) && (key_frame_sample == 4'hF))
+                    key_frame_sample <= key_sample_now;
+
+                if (key_col_idx == 2'd3) begin
+                    key_frame_final = (key_sample_now != 4'hF) ? key_sample_now : key_frame_sample;
+
+                    if (key_frame_final == key_candidate_last) begin
+                        if (key_stable_cnt != 3'd7)
+                            key_stable_cnt <= key_stable_cnt + 3'd1;
+                    end else begin
+                        key_candidate_last <= key_frame_final;
+                        key_stable_cnt <= 3'd0;
+                    end
+
+                    if (key_frame_final == 4'hF) begin
+                        key_pressed_latched <= 1'b0;
+                    end else if ((key_stable_cnt >= 3'd1) && !key_pressed_latched) begin
+                        if (mode_from_key(key_frame_final) <= 3'd5) begin
+                            key_mode <= mode_from_key(key_frame_final);
+                            key_pressed_latched <= 1'b1;
+                        end
+                    end
+
+                    key_frame_sample <= 4'hF;
                 end
 
-                if ((key_stable_cnt >= 3'd3) && (key_candidate_last <= 4'd5))
-                    key_mode <= key_candidate_last[2:0];
-
                 key_col_idx <= key_col_idx + 2'd1;
-                case (key_col_idx + 2'd1)
-                    2'd0: key_col <= 4'b1110;
-                    2'd1: key_col <= 4'b1101;
-                    2'd2: key_col <= 4'b1011;
-                    default: key_col <= 4'b0111;
-                endcase
+                key_col <= active_low_line(key_col_idx + 2'd1);
             end else begin
                 key_scan_cnt <= key_scan_cnt + 16'd1;
             end
@@ -475,7 +657,7 @@ module interpolation_filter_tft_top #(
 
             if (input_tick && !pending_valid) begin
                 tone_phase <= tone_phase + tone_inc_for_mode(mode_sel_active);
-                pending_sample <= triangle_sample(tone_phase);
+                pending_sample <= sine_sample(tone_phase);
                 pending_valid <= 1'b1;
             end
         end
@@ -484,8 +666,8 @@ module interpolation_filter_tft_top #(
     always @(posedge clk) begin
         if (!rst_n || soft_rst) begin
             capture_x <= 9'd0;
-            out_curr_min_y <= 8'd170;
-            out_curr_max_y <= 8'd170;
+            out_curr_min_y <= 9'd236;
+            out_curr_max_y <= 9'd236;
             out_curr_seen <= 1'b0;
             sec_cnt <= 32'd0;
             input_count <= 24'd0;
@@ -494,35 +676,28 @@ module interpolation_filter_tft_top #(
             output_count_latched <= 32'd0;
             ratio_pass_latched <= 1'b0;
             warm_latched <= 1'b0;
-            for (i = 0; i < 320; i = i + 1) begin
-                input_wave_y[i] <= 8'd70;
-                output_min_y[i] <= 8'd170;
-                output_max_y[i] <= 8'd170;
+            for (i = 0; i < TFT_W; i = i + 1) begin
+                input_wave_y[i] <= 9'd104;
+                output_min_y[i] <= 9'd236;
+                output_max_y[i] <= 9'd236;
             end
         end else begin
             if (fir_dout_valid) begin
                 output_count <= output_count + 32'd1;
-                if (!out_curr_seen) begin
-                    out_curr_min_y <= sample_to_y(fir_dout, 8'd170, 8'd132, 8'd210);
-                    out_curr_max_y <= sample_to_y(fir_dout, 8'd170, 8'd132, 8'd210);
-                    out_curr_seen <= 1'b1;
-                end else begin
-                    if (sample_to_y(fir_dout, 8'd170, 8'd132, 8'd210) < out_curr_min_y)
-                        out_curr_min_y <= sample_to_y(fir_dout, 8'd170, 8'd132, 8'd210);
-                    if (sample_to_y(fir_dout, 8'd170, 8'd132, 8'd210) > out_curr_max_y)
-                        out_curr_max_y <= sample_to_y(fir_dout, 8'd170, 8'd132, 8'd210);
-                end
+                out_curr_min_y <= fir_dout_y;
+                out_curr_max_y <= fir_dout_y;
+                out_curr_seen <= 1'b1;
             end
 
             if (fir_din_valid) begin
                 input_count <= input_count + 24'd1;
-                input_wave_y[capture_x] <= sample_to_y(fir_din, 8'd70, 8'd36, 8'd104);
-                output_min_y[capture_x] <= out_curr_seen ? out_curr_min_y : 8'd170;
-                output_max_y[capture_x] <= out_curr_seen ? out_curr_max_y : 8'd170;
-                out_curr_min_y <= 8'd170;
-                out_curr_max_y <= 8'd170;
+                input_wave_y[capture_x] <= sample_to_y(fir_din, 9'd104, 9'd40, 9'd168);
+                output_min_y[capture_x] <= out_curr_seen ? out_curr_min_y : 9'd236;
+                output_max_y[capture_x] <= out_curr_seen ? out_curr_max_y : 9'd236;
+                out_curr_min_y <= 9'd236;
+                out_curr_max_y <= 9'd236;
                 out_curr_seen <= 1'b0;
-                capture_x <= (capture_x == 9'd319) ? 9'd0 : capture_x + 9'd1;
+                capture_x <= (capture_x == 9'd479) ? 9'd0 : capture_x + 9'd1;
             end
 
             if (sec_cnt == CLK_HZ-1) begin
@@ -546,43 +721,70 @@ module interpolation_filter_tft_top #(
     always @* begin
         pixel_rgb = C_BG;
 
-        if ((tft_y < 24) || (tft_y >= 220))
+        if (tft_y < 9'd38)
             pixel_rgb = C_BLACK;
+        if (((tft_y >= 9'd40) && (tft_y <= 9'd168)) ||
+            ((tft_y >= 9'd172) && (tft_y <= 9'd300)))
+            pixel_rgb = C_PANEL;
 
-        if ((tft_y == 35) || (tft_y == 105) || (tft_y == 125) || (tft_y == 211))
-            pixel_rgb = C_GRID;
-        if ((tft_x[5:0] == 6'd0) && (((tft_y >= 36) && (tft_y <= 104)) || ((tft_y >= 126) && (tft_y <= 210))))
-            pixel_rgb = C_GRID;
-        if ((tft_y == 70) || (tft_y == 170))
+        if ((tft_y == 9'd38) || (tft_y == 9'd39) || (tft_y == 9'd168) ||
+            (tft_y == 9'd169) || (tft_y == 9'd300) || (tft_y == 9'd301))
+            pixel_rgb = C_LINE;
+
+        if ((((tft_y >= 9'd42) && (tft_y <= 9'd166)) ||
+             ((tft_y >= 9'd174) && (tft_y <= 9'd298))) && (tft_x[5:0] == 6'd0))
+            pixel_rgb = C_DIM;
+
+        if ((tft_y == 9'd42) || (tft_y == 9'd73) || (tft_y == 9'd104) ||
+            (tft_y == 9'd135) || (tft_y == 9'd166) || (tft_y == 9'd174) ||
+            (tft_y == 9'd205) || (tft_y == 9'd236) || (tft_y == 9'd267) ||
+            (tft_y == 9'd298))
             pixel_rgb = C_GRID;
 
-        if ((tft_y >= input_wave_y[tft_x]) && (tft_y <= input_wave_y[tft_x] + 8'd1))
+        if ((tft_x == 9'd470) &&
+            (((tft_y >= 9'd42) && (tft_y <= 9'd166)) ||
+             ((tft_y >= 9'd174) && (tft_y <= 9'd298))))
+            pixel_rgb = C_YELLOW;
+
+        if ((wave_read_x[4:0] == 5'd0) && between_y(tft_y, 9'd104, input_wave_y[wave_read_x]))
+            pixel_rgb = C_DIM;
+        if (input_draw_col(wave_read_x) &&
+            (tft_y + 9'd2 >= input_wave_y[wave_read_x]) &&
+            (tft_y <= input_wave_y[wave_read_x] + 9'd2))
             pixel_rgb = C_GREEN;
-        if ((tft_y >= output_min_y[tft_x]) && (tft_y <= output_max_y[tft_x]))
+        if (output_draw_col(mode_sel_active, wave_read_x) &&
+            (tft_y + 9'd2 >= output_min_y[wave_read_x]) &&
+            (tft_y <= output_max_y[wave_read_x] + 9'd2))
             pixel_rgb = C_CYAN;
 
-        if ((tft_y >= 222) && (tft_y <= 238)) begin
-            if (tft_x < 9'd52)
-                pixel_rgb = (mode_sel_active == 3'd0) ? C_GREEN : C_BLUE;
-            else if (tft_x < 9'd104)
-                pixel_rgb = (mode_sel_active == 3'd1) ? C_GREEN : C_BLUE;
-            else if (tft_x < 9'd156)
-                pixel_rgb = (mode_sel_active == 3'd2) ? C_GREEN : C_BLUE;
-            else if (tft_x < 9'd208)
-                pixel_rgb = (mode_sel_active == 3'd3) ? C_GREEN : C_BLUE;
-            else if (tft_x < 9'd260)
-                pixel_rgb = (mode_sel_active == 3'd4) ? C_GREEN : C_BLUE;
-            else
-                pixel_rgb = (mode_sel_active == 3'd5) ? C_GREEN : C_BLUE;
-        end
-
-        if ((tft_x >= 9'd230) && (tft_x <= 9'd310) && (tft_y >= 8'd4) && (tft_y <= 8'd19))
+        if ((tft_x >= 9'd390) && (tft_x <= 9'd468) && (tft_y >= 9'd8) && (tft_y <= 9'd31))
             pixel_rgb = (warm_latched && ratio_pass_latched) ? C_GREEN : C_RED;
 
-        if ((tft_x >= 9'd8) && (tft_x <= 9'd140) && (tft_y >= 8'd8) && (tft_y <= 8'd15))
+        if ((tft_y >= 9'd307) && (tft_y <= 9'd314)) begin
+            if (((tft_x >= 9'd33) && (tft_x <= 9'd88) && (mode_sel_active == 3'd0)) ||
+                ((tft_x >= 9'd104) && (tft_x <= 9'd159) && (mode_sel_active == 3'd1)) ||
+                ((tft_x >= 9'd175) && (tft_x <= 9'd230) && (mode_sel_active == 3'd2)) ||
+                ((tft_x >= 9'd250) && (tft_x <= 9'd305) && (mode_sel_active == 3'd3)) ||
+                ((tft_x >= 9'd321) && (tft_x <= 9'd376) && (mode_sel_active == 3'd4)) ||
+                ((tft_x >= 9'd392) && (tft_x <= 9'd447) && (mode_sel_active == 3'd5)))
+                pixel_rgb = C_YELLOW;
+            else if (((tft_x >= 9'd33) && (tft_x <= 9'd88)) ||
+                     ((tft_x >= 9'd104) && (tft_x <= 9'd159)) ||
+                     ((tft_x >= 9'd175) && (tft_x <= 9'd230)) ||
+                     ((tft_x >= 9'd250) && (tft_x <= 9'd305)) ||
+                     ((tft_x >= 9'd321) && (tft_x <= 9'd376)) ||
+                     ((tft_x >= 9'd392) && (tft_x <= 9'd447)))
+                pixel_rgb = C_DIM;
+        end
+
+        if (text_pixel2(tft_x, tft_y, 9'd8, 9'd8, 3'd0, mode_sel_active, ratio_pass_latched))
             pixel_rgb = C_WHITE;
-        if ((tft_x >= 9'd8) && (tft_x <= 9'd40 + {6'd0, mode_sel_active, 3'd0}) && (tft_y >= 8'd27) && (tft_y <= 8'd31))
+        if (text_pixel2(tft_x, tft_y, 9'd284, 9'd8, 3'd1, mode_sel_active, ratio_pass_latched))
             pixel_rgb = C_YELLOW;
+        if (text_pixel1(tft_x, tft_y, 9'd8, 9'd46, 3'd4, mode_sel_active, ratio_pass_latched))
+            pixel_rgb = C_GREEN;
+        if (text_pixel1(tft_x, tft_y, 9'd8, 9'd178, 3'd5, mode_sel_active, ratio_pass_latched))
+            pixel_rgb = C_CYAN;
     end
 
     always @(posedge clk) begin
@@ -596,13 +798,15 @@ module interpolation_filter_tft_top #(
 endmodule
 
 module tft_8080_scan_driver #(
-    parameter integer CLK_HZ = 50_000_000
+    parameter integer CLK_HZ = 50_000_000,
+    parameter integer TFT_W  = 480,
+    parameter integer TFT_H  = 320
 ) (
     input  wire        clk,
     input  wire        rst_n,
     input  wire [15:0] pixel_rgb,
     output reg  [8:0]  pixel_x,
-    output reg  [7:0]  pixel_y,
+    output reg  [8:0]  pixel_y,
     output reg  [15:0] tft_data,
     output reg         tft_rd,
     output reg         tft_wr,
@@ -633,6 +837,11 @@ module tft_8080_scan_driver #(
     reg [31:0] delay_count;
     reg [31:0] delay_reload;
     reg [15:0] pixel_rgb_latched;
+    reg [8:0] panel_x;
+    reg [8:0] panel_y;
+
+    localparam [8:0] PANEL_W = 9'd320;
+    localparam [8:0] PANEL_H = 9'd480;
 
     task begin_write;
         input        rs_in;
@@ -657,8 +866,10 @@ module tft_8080_scan_driver #(
             delay_count <= 32'd0;
             delay_reload <= 32'd0;
             pixel_rgb_latched <= 16'd0;
+            panel_x <= 9'd0;
+            panel_y <= 9'd0;
             pixel_x <= 9'd0;
-            pixel_y <= 8'd0;
+            pixel_y <= 9'd0;
             tft_data <= 16'd0;
             tft_rd <= 1'b1;
             tft_wr <= 1'b1;
@@ -699,7 +910,7 @@ module tft_8080_scan_driver #(
                         5'd4:  begin_write(1'b0, 16'h003A, S_INIT_DONE); // pixel format
                         5'd5:  begin_write(1'b1, 16'h0055, S_INIT_DONE); // RGB565
                         5'd6:  begin_write(1'b0, 16'h0036, S_INIT_DONE); // memory access control
-                        5'd7:  begin_write(1'b1, 16'h0048, S_INIT_DONE);
+                        5'd7:  begin_write(1'b1, 16'h0000, S_INIT_DONE);
                         5'd8:  begin_write(1'b0, 16'h0029, S_INIT_DONE); // display on
                         5'd9:  begin delay_reload <= CLK_HZ / 200; return_state <= S_WIN; state <= S_DELAY; end
                         default: begin
@@ -736,11 +947,13 @@ module tft_8080_scan_driver #(
                         4'd2: begin_write(1'b1, 16'h013F, S_WIN_DONE);
                         4'd3: begin_write(1'b0, 16'h002B, S_WIN_DONE);
                         4'd4: begin_write(1'b1, 16'h0000, S_WIN_DONE);
-                        4'd5: begin_write(1'b1, 16'h00EF, S_WIN_DONE);
+                        4'd5: begin_write(1'b1, 16'h01DF, S_WIN_DONE);
                         4'd6: begin_write(1'b0, 16'h002C, S_WIN_DONE);
                         default: begin
+                            panel_x <= 9'd0;
+                            panel_y <= 9'd0;
                             pixel_x <= 9'd0;
-                            pixel_y <= 8'd0;
+                            pixel_y <= 9'd0;
                             state <= S_PIXEL;
                         end
                     endcase
@@ -756,15 +969,19 @@ module tft_8080_scan_driver #(
                 end
 
                 S_PIXEL_ADV: begin
-                    if ((pixel_x == 9'd319) && (pixel_y == 8'd239)) begin
+                    if ((panel_x == PANEL_W-1) && (panel_y == PANEL_H-1)) begin
                         win_step <= 4'd0;
                         state <= S_WIN;
                     end else begin
-                        if (pixel_x == 9'd319) begin
-                            pixel_x <= 9'd0;
-                            pixel_y <= pixel_y + 8'd1;
+                        if (panel_x == PANEL_W-1) begin
+                            panel_x <= 9'd0;
+                            panel_y <= panel_y + 9'd1;
+                            pixel_x <= panel_y + 9'd1;
+                            pixel_y <= 9'd0;
                         end else begin
-                            pixel_x <= pixel_x + 9'd1;
+                            panel_x <= panel_x + 9'd1;
+                            pixel_x <= panel_y;
+                            pixel_y <= panel_x + 9'd1;
                         end
                         state <= S_PIXEL;
                     end

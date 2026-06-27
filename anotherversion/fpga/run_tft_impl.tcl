@@ -31,6 +31,8 @@ report_route_status -file [file join $origin_dir tft_route_status.rpt]
 report_drc -file [file join $origin_dir tft_drc.rpt]
 
 if {$WRITE_BITSTREAM} {
+    set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
+    set_property BITSTREAM.CONFIG.CONFIGRATE 33 [current_design]
     write_bitstream -force [file join $origin_dir interpolation_filter_tft_top.bit]
 }
 quit
