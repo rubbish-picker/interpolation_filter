@@ -64,8 +64,24 @@ module interpolation_filter_tft_top #(
     localparam [NCO_BITS-1:0] NCO_OUT_48K_128X =
         ((6144000 * NCO_SCALE) + (CLK_HZ / 2)) / CLK_HZ;
 
-    localparam [31:0] TONE_INC_44K1 = ((100 * 64'd4294967296) + 22050) / 44100;
-    localparam [31:0] TONE_INC_48K  = ((100 * 64'd4294967296) + 24000) / 48000;
+    localparam integer INTERNAL_TEST_TONE_HZ = 100;
+    localparam integer EXTERNAL_TEST_TONE_HZ = 8000;
+    localparam [31:0] TONE_INC_INTERNAL_44K1 =
+        ((INTERNAL_TEST_TONE_HZ * 64'd4294967296) + 22050) / 44100;
+    localparam [31:0] TONE_INC_INTERNAL_48K =
+        ((INTERNAL_TEST_TONE_HZ * 64'd4294967296) + 24000) / 48000;
+    localparam [31:0] TONE_INC_EXTERNAL_44K1 =
+        ((EXTERNAL_TEST_TONE_HZ * 64'd4294967296) + 22050) / 44100;
+    localparam [31:0] TONE_INC_EXTERNAL_48K =
+        ((EXTERNAL_TEST_TONE_HZ * 64'd4294967296) + 24000) / 48000;
+
+    localparam        DAC_LINK_TEST_ONLY     = 1'b0;
+    localparam        DAC_DEBUG_KEY_ENABLE   = 1'b0;
+    localparam        DAC_OUTPUT_ON_BOOT     = 1'b1;
+    localparam [5:0]  DAC_LINK_CLK_HALF_DIV  = 6'd11;
+    localparam [9:0]  DAC_LINK_HALF_SAMPLES  = 10'd9;
+    localparam [7:0]  DAC_LINK_LOW_CODE      = 8'h00;
+    localparam [7:0]  DAC_LINK_HIGH_CODE     = 8'hFF;
 
     localparam [15:0] C_BLACK  = 16'h0000;
     localparam [15:0] C_BG     = 16'h0841;
@@ -86,6 +102,7 @@ module interpolation_filter_tft_top #(
     reg [2:0] mode_sel_active;
     reg       source_external_req;
     reg       source_external_active;
+    reg       dac_test_req;
     reg [2:0] key_mode;
     reg [15:0] key_scan_cnt;
     reg [1:0] key_col_idx;
@@ -117,6 +134,13 @@ module interpolation_filter_tft_top #(
     reg                      output_started;
     reg                      fifo_overflow;
     reg                      fifo_underflow;
+    reg [5:0]                dac_test_div;
+    reg [9:0]                dac_test_sample_count;
+    reg                      dac_test_level;
+    reg [23:0]               dac_pulse_count;
+    reg [7:0]                da_data_last;
+    reg                      dac_data_changed;
+    reg                      dac_clk_pending;
 
     wire active_mode_44k1_4x   = (mode_sel_active == 3'd0);
     wire active_mode_44k1_8x   = (mode_sel_active == 3'd1);
@@ -179,8 +203,10 @@ module interpolation_filter_tft_top #(
     wire valid_to_48k_128x  = fir_din_valid && active_mode_48k_128x;
     wire fifo_empty = (fifo_count == 0);
     wire fifo_full = (fifo_count == FIFO_DEPTH_COUNT);
-    wire fifo_read = source_external_active && output_tick && output_started && !fifo_empty;
-    wire fifo_write = source_external_active && fir_dout_valid && (!fifo_full || fifo_read);
+    wire dac_test_active = source_external_active && dac_test_req && DAC_DEBUG_KEY_ENABLE;
+    wire dac_test_output_active = DAC_LINK_TEST_ONLY || dac_test_active;
+    wire fifo_read = source_external_active && !dac_test_output_active && output_tick && output_started && !fifo_empty;
+    wire fifo_write = source_external_active && !dac_test_output_active && fir_dout_valid && (!fifo_full || fifo_read);
 
     reg [8:0] input_wave_y [0:TFT_W-1];
     reg [8:0] output_min_y [0:TFT_W-1];
@@ -216,6 +242,8 @@ module interpolation_filter_tft_top #(
     assign beep = 1'b1;
     wire unused_ct_int = tft_ct_int;
     assign fir_dout_y = sample_to_y_with_gain(fir_dout, ratio_for_mode(mode_sel_active), 9'd236, 9'd172, 9'd300);
+    wire [7:0] dac_fifo_code =
+        signed24_to_dac(dac_gain_compensate(out_fifo[fifo_rd_ptr], mode_sel_active));
     assign wave_read_sum = {1'b0, tft_x} + {1'b0, capture_x};
     assign wave_read_x = (wave_read_sum >= 10'd480) ?
         (wave_read_sum - 10'd480) : wave_read_sum[8:0];
@@ -250,8 +278,12 @@ module interpolation_filter_tft_top #(
 
     function automatic [31:0] tone_inc_for_mode;
         input [2:0] mode;
+        input       external_mode;
         begin
-            tone_inc_for_mode = (mode <= 3'd2) ? TONE_INC_44K1 : TONE_INC_48K;
+            if (external_mode)
+                tone_inc_for_mode = (mode <= 3'd2) ? TONE_INC_EXTERNAL_44K1 : TONE_INC_EXTERNAL_48K;
+            else
+                tone_inc_for_mode = (mode <= 3'd2) ? TONE_INC_INTERNAL_44K1 : TONE_INC_INTERNAL_48K;
         end
     endfunction
 
@@ -346,6 +378,13 @@ module interpolation_filter_tft_top #(
         end
     endfunction
 
+    function automatic dac_test_key;
+        input [3:0] key;
+        begin
+            dac_test_key = (key == 4'd13);
+        end
+    endfunction
+
     function automatic signed [DATA_BITS-1:0] sine_sample;
         input [31:0] phase;
         reg [15:0] mag;
@@ -420,14 +459,42 @@ module interpolation_filter_tft_top #(
     endfunction
 
     // The contest algorithm remains 24-bit signed. The on-board AD9708 DAC is
-    // an 8-bit offset-binary physical output, so only the final instrument-facing
-    // boundary is quantized down to 8 bits for oscilloscope verification.
+    // an 8-bit offset-binary physical output; this final boundary applies a
+    // conservative scope-view gain so high-ratio modes remain visible without
+    // forcing the interpolated signal into clipping.
+    function automatic signed [DATA_BITS-1:0] dac_gain_compensate;
+        input signed [DATA_BITS-1:0] sample;
+        input [2:0] mode;
+        reg signed [DATA_BITS+7:0] extended;
+        reg signed [DATA_BITS+7:0] scaled;
+        reg signed [DATA_BITS+7:0] max_sample;
+        reg signed [DATA_BITS+7:0] min_sample;
+        begin
+            extended = {{8{sample[DATA_BITS-1]}}, sample};
+            case (ratio_for_mode(mode))
+                8'd4:    scaled = extended;
+                8'd8:    scaled = extended <<< 1;
+                default: scaled = extended <<< 5;
+            endcase
+
+            max_sample = {{8{1'b0}}, 1'b0, {(DATA_BITS-1){1'b1}}};
+            min_sample = {{8{1'b1}}, 1'b1, {(DATA_BITS-1){1'b0}}};
+
+            if (scaled > max_sample)
+                dac_gain_compensate = {1'b0, {(DATA_BITS-1){1'b1}}};
+            else if (scaled < min_sample)
+                dac_gain_compensate = {1'b1, {(DATA_BITS-1){1'b0}}};
+            else
+                dac_gain_compensate = scaled[DATA_BITS-1:0];
+        end
+    endfunction
+
     function automatic [7:0] signed24_to_dac;
         input signed [DATA_BITS-1:0] sample;
-        reg signed [8:0] clipped;
+        reg [7:0] signed_msb;
         begin
-            clipped = sample[DATA_BITS-1:DATA_BITS-9];
-            signed24_to_dac = clipped[7:0] + 8'd128;
+            signed_msb = sample[DATA_BITS-1:DATA_BITS-8];
+            signed24_to_dac = signed_msb + 8'h80;
         end
     endfunction
 
@@ -696,6 +763,36 @@ module interpolation_filter_tft_top #(
         end
     endfunction
 
+    function automatic dac_bit_area_pixel;
+        input [8:0] x;
+        input [8:0] y;
+        integer lx;
+        begin
+            dac_bit_area_pixel = 1'b0;
+            if ((x >= 9'd304) && (x < 9'd432) && (y >= 9'd270) && (y <= 9'd287)) begin
+                lx = x - 9'd304;
+                dac_bit_area_pixel = ((lx & 15) <= 9);
+            end
+        end
+    endfunction
+
+    function automatic dac_bit_on_pixel;
+        input [8:0] x;
+        input [8:0] y;
+        input [7:0] data;
+        integer lx;
+        integer bit_idx;
+        begin
+            dac_bit_on_pixel = 1'b0;
+            if (dac_bit_area_pixel(x, y)) begin
+                lx = x - 9'd304;
+                bit_idx = lx >> 4;
+                if (bit_idx < 8)
+                    dac_bit_on_pixel = data[bit_idx];
+            end
+        end
+    endfunction
+
     function automatic [4:0] font_row;
         input [7:0] ch;
         input [2:0] row;
@@ -787,6 +884,16 @@ module interpolation_filter_tft_top #(
                 3'd5: begin
                     case (pos)
                         0:text_char="O"; 1:text_char="U"; 2:text_char="T";
+                        default:text_char=" ";
+                    endcase
+                end
+                3'd6: begin
+                    case (pos)
+                        0:text_char="M"; 1:text_char={5'd0, mode} + "1";
+                        3:text_char="O"; 4:text_char="U"; 5:text_char="T";
+                        7:text_char="F"; 8:text_char="I"; 9:text_char="F"; 10:text_char="O";
+                        12:text_char="E"; 13:text_char="R"; 14:text_char="R";
+                        16:text_char="T"; 17:text_char="S"; 18:text_char="T";
                         default:text_char=" ";
                     endcase
                 end
@@ -915,7 +1022,8 @@ module interpolation_filter_tft_top #(
     always @(posedge clk) begin
         if (!rst_n) begin
             key_mode <= 3'd5;
-            source_external_req <= 1'b0;
+            source_external_req <= DAC_OUTPUT_ON_BOOT;
+            dac_test_req <= 1'b0;
             key_scan_cnt <= 16'd0;
             key_col_idx <= 2'd0;
             key_col <= 4'b1110;
@@ -953,6 +1061,9 @@ module interpolation_filter_tft_top #(
                         end else if (source_toggle_key(key_frame_final)) begin
                             source_external_req <= !source_external_req;
                             key_pressed_latched <= 1'b1;
+                        end else if (dac_test_key(key_frame_final)) begin
+                            dac_test_req <= !dac_test_req;
+                            key_pressed_latched <= 1'b1;
                         end
                     end
 
@@ -970,7 +1081,7 @@ module interpolation_filter_tft_top #(
     always @(posedge clk) begin
         if (!rst_n) begin
             mode_sel_active <= 3'd5;
-            source_external_active <= 1'b0;
+            source_external_active <= DAC_OUTPUT_ON_BOOT;
             soft_rst <= 1'b1;
         end else if ((key_mode != mode_sel_active) || (source_external_req != source_external_active)) begin
             mode_sel_active <= sanitize_mode(key_mode);
@@ -1003,7 +1114,7 @@ module interpolation_filter_tft_top #(
 
             if (input_tick) begin
                 if (!pending_valid) begin
-                    tone_phase <= tone_phase + tone_inc_for_mode(mode_sel_active);
+                    tone_phase <= tone_phase + tone_inc_for_mode(mode_sel_active, source_external_active);
                     pending_sample <= sine_sample(tone_phase);
                     pending_valid <= 1'b1;
                 end
@@ -1021,12 +1132,59 @@ module interpolation_filter_tft_top #(
             output_started <= 1'b0;
             fifo_overflow <= 1'b0;
             fifo_underflow <= 1'b0;
+            dac_test_div <= 6'd0;
+            dac_test_sample_count <= 10'd0;
+            dac_test_level <= 1'b0;
+            dac_pulse_count <= 24'd0;
+            da_data_last <= 8'd128;
+            dac_data_changed <= 1'b0;
+            dac_clk_pending <= 1'b0;
             for (i = 0; i < FIFO_DEPTH; i = i + 1)
                 out_fifo[i] <= {DATA_BITS{1'b0}};
         end else begin
-            da_clk <= 1'b0;
+            da_clk <= dac_clk_pending;
+            dac_clk_pending <= 1'b0;
 
-            if (source_external_active) begin
+            if (dac_test_output_active) begin
+                da_clk <= da_clk;
+                output_started <= 1'b0;
+                fifo_overflow <= 1'b0;
+                fifo_underflow <= 1'b0;
+                fifo_wr_ptr <= {FIFO_ADDR_BITS{1'b0}};
+                fifo_rd_ptr <= {FIFO_ADDR_BITS{1'b0}};
+                fifo_count <= {(FIFO_ADDR_BITS+1){1'b0}};
+                dac_clk_pending <= 1'b0;
+
+                if (dac_test_div == DAC_LINK_CLK_HALF_DIV) begin
+                    dac_test_div <= 6'd0;
+                    da_clk <= !da_clk;
+
+                    if (da_clk) begin
+                        dac_pulse_count <= dac_pulse_count + 24'd1;
+
+                        if (dac_test_sample_count == DAC_LINK_HALF_SAMPLES) begin
+                            dac_test_sample_count <= 10'd0;
+                            dac_test_level <= !dac_test_level;
+                            da_data <= (!dac_test_level) ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
+                            if (da_data_last != ((!dac_test_level) ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE))
+                                dac_data_changed <= 1'b1;
+                            da_data_last <= (!dac_test_level) ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
+                        end else begin
+                            dac_test_sample_count <= dac_test_sample_count + 10'd1;
+                            da_data <= dac_test_level ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
+                            if (da_data_last != (dac_test_level ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE))
+                                dac_data_changed <= 1'b1;
+                            da_data_last <= dac_test_level ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
+                        end
+                    end
+                end else begin
+                    dac_test_div <= dac_test_div + 6'd1;
+                end
+            end else if (source_external_active) begin
+                dac_test_div <= 6'd0;
+                dac_test_sample_count <= 10'd0;
+                dac_test_level <= 1'b0;
+
                 if (!output_started && (fifo_count >= FIFO_PREFILL_COUNT))
                     output_started <= 1'b1;
 
@@ -1038,8 +1196,12 @@ module interpolation_filter_tft_top #(
                     fifo_overflow <= 1'b1;
 
                 if (fifo_read) begin
-                    da_data <= signed24_to_dac(out_fifo[fifo_rd_ptr]);
-                    da_clk <= 1'b1;
+                    da_data <= dac_fifo_code;
+                    dac_clk_pending <= 1'b1;
+                    dac_pulse_count <= dac_pulse_count + 24'd1;
+                    if (da_data_last != dac_fifo_code)
+                        dac_data_changed <= 1'b1;
+                    da_data_last <= dac_fifo_code;
                     fifo_rd_ptr <= fifo_rd_ptr + {{(FIFO_ADDR_BITS-1){1'b0}}, 1'b1};
                 end else if (output_tick && output_started) begin
                     output_started <= 1'b0;
@@ -1056,6 +1218,13 @@ module interpolation_filter_tft_top #(
                     output_started <= 1'b0;
             end else begin
                 da_data <= 8'd128;
+                dac_test_div <= 6'd0;
+                dac_test_sample_count <= 10'd0;
+                dac_test_level <= 1'b0;
+                dac_pulse_count <= 24'd0;
+                da_data_last <= 8'd128;
+                dac_data_changed <= 1'b0;
+                dac_clk_pending <= 1'b0;
             end
         end
     end
@@ -1122,6 +1291,24 @@ module interpolation_filter_tft_top #(
             pixel_rgb = C_BLACK;
             if (external_mode_pixel(tft_x, tft_y))
                 pixel_rgb = C_WHITE;
+            if (text_pixel1(tft_x, tft_y, 9'd58, 9'd222, 3'd6, mode_sel_active, 1'b1))
+                pixel_rgb = C_WHITE;
+            if ((tft_x >= 9'd82) && (tft_x <= 9'd96) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
+                pixel_rgb = (dac_pulse_count != 24'd0) ? (dac_pulse_count[15] ? C_GREEN : C_CYAN) : C_RED;
+            if ((tft_x >= 9'd130) && (tft_x <= 9'd258) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
+                pixel_rgb = C_DIM;
+            if ((tft_x >= 9'd130) && (tft_x < (9'd130 + {2'b00, fifo_count[8:2]})) &&
+                (tft_y >= 9'd238) && (tft_y <= 9'd247))
+                pixel_rgb = C_GREEN;
+            if ((tft_x >= 9'd278) && (tft_x <= 9'd292) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
+                pixel_rgb = (fifo_overflow || fifo_underflow) ? C_RED : C_GREEN;
+            if ((tft_x >= 9'd326) && (tft_x <= 9'd340) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
+                pixel_rgb = dac_test_output_active ? C_YELLOW : C_DIM;
+            if (dac_bit_area_pixel(tft_x, tft_y))
+                pixel_rgb = dac_bit_on_pixel(tft_x, tft_y, da_data) ? C_YELLOW : C_DIM;
+            if (dac_data_changed && (tft_x >= 9'd58) && (tft_x <= 9'd458) &&
+                (tft_y >= 9'd300) && (tft_y <= 9'd306))
+                pixel_rgb = C_GREEN;
         end else begin
             if (tft_y < 9'd38)
                 pixel_rgb = C_BLACK;
@@ -1194,8 +1381,10 @@ module interpolation_filter_tft_top #(
         if (!rst_n) begin
             led <= 1'b0;
         end else begin
-            if (source_external_active)
-                led <= output_started && !(fifo_overflow || fifo_underflow);
+            if (dac_test_output_active)
+                led <= dac_pulse_count[20];
+            else if (source_external_active)
+                led <= dac_pulse_count[15] && !(fifo_overflow || fifo_underflow);
             else
                 led <= warm_latched && ratio_pass_latched;
         end
