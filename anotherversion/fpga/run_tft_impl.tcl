@@ -37,6 +37,7 @@ route_design -directive Explore
 
 report_utilization -file [file join $origin_dir tft_utilization.rpt]
 report_timing_summary -file [file join $origin_dir tft_timing.rpt]
+report_power -file [file join $origin_dir tft_power.rpt]
 report_route_status -file [file join $origin_dir tft_route_status.rpt]
 report_drc -file [file join $origin_dir tft_drc.rpt]
 
