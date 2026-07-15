@@ -1,0 +1,4 @@
+stage,coefficient_file,interpolation,coefficients,input_samples,output_samples
+1,coeff_fs44100_mode128_stage1_L2.csv,2,85,13,26
+2,coeff_fs44100_mode128_stage2_L2.csv,2,17,26,52
+3,coeff_fs44100_mode128_stage3_L32.csv,32,163,52,1664
