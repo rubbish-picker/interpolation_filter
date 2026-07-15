@@ -10,12 +10,8 @@ foreach arg $argv {
 set origin_dir [file normalize [file dirname [info script]]]
 set root_dir [file normalize [file join $origin_dir .. ..]]
 
-read_verilog [file join $root_dir anotherversion rtl interp_44k1_4x_fir.v]
-read_verilog [file join $root_dir anotherversion rtl interp_44k1_8x_fir.v]
-read_verilog [file join $root_dir anotherversion rtl interp_44k1_128x_fir.v]
-read_verilog [file join $root_dir anotherversion rtl interp_48k_4x_fir.v]
-read_verilog [file join $root_dir anotherversion rtl interp_48k_8x_fir.v]
-read_verilog [file join $root_dir anotherversion rtl interp_48k_128x_fir.v]
+set rtl_dir [file join $root_dir anotherversion rtl]
+read_verilog [file join $rtl_dir interp_shared_fir.v]
 read_verilog [file join $root_dir anotherversion fpga top_module_tft.v]
 read_xdc [file join $root_dir anotherversion fpga board_tft.xdc]
 

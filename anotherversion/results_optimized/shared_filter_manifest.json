@@ -1,0 +1,244 @@
+{
+  "coefficient_bits": 18,
+  "coefficient_fractional_bits": 17,
+  "banks": [
+    {
+      "id": 0,
+      "name": "fs44100_stage1_L2",
+      "fs_in": 44100,
+      "stage": 1,
+      "factor": 2,
+      "tap_count": 109,
+      "nonzero_coefficient_count": 55,
+      "folded_term_count": 28,
+      "phase_term_counts": [
+        1,
+        27
+      ]
+    },
+    {
+      "id": 1,
+      "name": "fs44100_stage2_L2",
+      "fs_in": 44100,
+      "stage": 2,
+      "factor": 2,
+      "tap_count": 19,
+      "nonzero_coefficient_count": 11,
+      "folded_term_count": 6,
+      "phase_term_counts": [
+        5,
+        1
+      ]
+    },
+    {
+      "id": 2,
+      "name": "fs44100_stage3_L2",
+      "fs_in": 44100,
+      "stage": 3,
+      "factor": 2,
+      "tap_count": 17,
+      "nonzero_coefficient_count": 9,
+      "folded_term_count": 5,
+      "phase_term_counts": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": 3,
+      "name": "fs44100_stage3_L32",
+      "fs_in": 44100,
+      "stage": 3,
+      "factor": 32,
+      "tap_count": 163,
+      "nonzero_coefficient_count": 163,
+      "folded_term_count": 163,
+      "phase_term_counts": [
+        6,
+        6,
+        6,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "id": 4,
+      "name": "fs48000_stage1_L2",
+      "fs_in": 48000,
+      "stage": 1,
+      "factor": 2,
+      "tap_count": 75,
+      "nonzero_coefficient_count": 39,
+      "folded_term_count": 20,
+      "phase_term_counts": [
+        19,
+        1
+      ]
+    },
+    {
+      "id": 5,
+      "name": "fs48000_stage2_L2",
+      "fs_in": 48000,
+      "stage": 2,
+      "factor": 2,
+      "tap_count": 25,
+      "nonzero_coefficient_count": 13,
+      "folded_term_count": 7,
+      "phase_term_counts": [
+        1,
+        6
+      ]
+    },
+    {
+      "id": 6,
+      "name": "fs48000_stage3_L2",
+      "fs_in": 48000,
+      "stage": 3,
+      "factor": 2,
+      "tap_count": 19,
+      "nonzero_coefficient_count": 11,
+      "folded_term_count": 6,
+      "phase_term_counts": [
+        5,
+        1
+      ]
+    },
+    {
+      "id": 7,
+      "name": "fs48000_stage3_L32",
+      "fs_in": 48000,
+      "stage": 3,
+      "factor": 32,
+      "tap_count": 159,
+      "nonzero_coefficient_count": 159,
+      "folded_term_count": 159,
+      "phase_term_counts": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        4
+      ]
+    }
+  ],
+  "bank_lookup": {
+    "44100_1_2": 0,
+    "44100_2_2": 1,
+    "44100_3_2": 2,
+    "44100_3_32": 3,
+    "48000_1_2": 4,
+    "48000_2_2": 5,
+    "48000_3_2": 6,
+    "48000_3_32": 7
+  },
+  "audits": [
+    {
+      "passband_min_db": -0.0013649446727121472,
+      "passband_max_db": 0.0003971237665176356,
+      "passband_ripple_pp_db": 0.0017620684392297826,
+      "stopband_atten_db": 74.87857075110783,
+      "pass": true,
+      "fs_in_hz": 44100,
+      "mode_x": 4
+    },
+    {
+      "passband_min_db": -0.0002963338606235752,
+      "passband_max_db": 0.0014573483549227073,
+      "passband_ripple_pp_db": 0.0017536822155462825,
+      "stopband_atten_db": 76.07987164576903,
+      "pass": true,
+      "fs_in_hz": 44100,
+      "mode_x": 8
+    },
+    {
+      "passband_min_db": -0.007089361280032355,
+      "passband_max_db": 0.0062739347437234085,
+      "passband_ripple_pp_db": 0.013363296023755763,
+      "stopband_atten_db": 75.11339504020958,
+      "pass": true,
+      "fs_in_hz": 44100,
+      "mode_x": 128
+    },
+    {
+      "passband_min_db": 4.605116137612209e-05,
+      "passband_max_db": 0.0005416229064295659,
+      "passband_ripple_pp_db": 0.0004955717450534438,
+      "stopband_atten_db": 76.50670865581816,
+      "pass": true,
+      "fs_in_hz": 48000,
+      "mode_x": 4
+    },
+    {
+      "passband_min_db": -0.0017999356606758481,
+      "passband_max_db": -0.001262597349301925,
+      "passband_ripple_pp_db": 0.0005373383113739232,
+      "stopband_atten_db": 73.78953722211644,
+      "pass": true,
+      "fs_in_hz": 48000,
+      "mode_x": 8
+    },
+    {
+      "passband_min_db": -0.004174965872874196,
+      "passband_max_db": 0.00471434720429475,
+      "passband_ripple_pp_db": 0.008889313077168946,
+      "stopband_atten_db": 74.19289671690765,
+      "pass": true,
+      "fs_in_hz": 48000,
+      "mode_x": 128
+    }
+  ]
+}

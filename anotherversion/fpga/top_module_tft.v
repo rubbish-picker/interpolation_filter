@@ -142,65 +142,10 @@ module interpolation_filter_tft_top #(
     reg                      dac_data_changed;
     reg                      dac_clk_pending;
 
-    wire active_mode_44k1_4x   = (mode_sel_active == 3'd0);
-    wire active_mode_44k1_8x   = (mode_sel_active == 3'd1);
-    wire active_mode_44k1_128x = (mode_sel_active == 3'd2);
-    wire active_mode_48k_4x    = (mode_sel_active == 3'd3);
-    wire active_mode_48k_8x    = (mode_sel_active == 3'd4);
-    wire active_mode_48k_128x  = (mode_sel_active == 3'd5);
-
-    wire ready_44k1_4x;
-    wire ready_44k1_8x;
-    wire ready_44k1_128x;
-    wire ready_48k_4x;
-    wire ready_48k_8x;
-    wire ready_48k_128x;
-
-    wire signed [DATA_BITS-1:0] dout_44k1_4x;
-    wire signed [DATA_BITS-1:0] dout_44k1_8x;
-    wire signed [DATA_BITS-1:0] dout_44k1_128x;
-    wire signed [DATA_BITS-1:0] dout_48k_4x;
-    wire signed [DATA_BITS-1:0] dout_48k_8x;
-    wire signed [DATA_BITS-1:0] dout_48k_128x;
-
-    wire valid_44k1_4x;
-    wire valid_44k1_8x;
-    wire valid_44k1_128x;
-    wire valid_48k_4x;
-    wire valid_48k_8x;
-    wire valid_48k_128x;
-
-    wire fir_din_ready =
-        active_mode_44k1_4x   ? ready_44k1_4x :
-        active_mode_44k1_8x   ? ready_44k1_8x :
-        active_mode_44k1_128x ? ready_44k1_128x :
-        active_mode_48k_4x    ? ready_48k_4x :
-        active_mode_48k_8x    ? ready_48k_8x :
-                                ready_48k_128x;
-
-    wire signed [DATA_BITS-1:0] fir_dout =
-        active_mode_44k1_4x   ? dout_44k1_4x :
-        active_mode_44k1_8x   ? dout_44k1_8x :
-        active_mode_44k1_128x ? dout_44k1_128x :
-        active_mode_48k_4x    ? dout_48k_4x :
-        active_mode_48k_8x    ? dout_48k_8x :
-                                dout_48k_128x;
-
-    wire fir_dout_valid =
-        active_mode_44k1_4x   ? valid_44k1_4x :
-        active_mode_44k1_8x   ? valid_44k1_8x :
-        active_mode_44k1_128x ? valid_44k1_128x :
-        active_mode_48k_4x    ? valid_48k_4x :
-        active_mode_48k_8x    ? valid_48k_8x :
-                                valid_48k_128x;
-
+    wire fir_din_ready;
+    wire signed [DATA_BITS-1:0] fir_dout;
+    wire fir_dout_valid;
     wire fir_rst_n = rst_n && !soft_rst;
-    wire valid_to_44k1_4x   = fir_din_valid && active_mode_44k1_4x;
-    wire valid_to_44k1_8x   = fir_din_valid && active_mode_44k1_8x;
-    wire valid_to_44k1_128x = fir_din_valid && active_mode_44k1_128x;
-    wire valid_to_48k_4x    = fir_din_valid && active_mode_48k_4x;
-    wire valid_to_48k_8x    = fir_din_valid && active_mode_48k_8x;
-    wire valid_to_48k_128x  = fir_din_valid && active_mode_48k_128x;
     wire fifo_empty = (fifo_count == 0);
     wire fifo_full = (fifo_count == FIFO_DEPTH_COUNT);
     wire dac_test_active = source_external_active && dac_test_req && DAC_DEBUG_KEY_ENABLE;
@@ -975,34 +920,10 @@ module interpolation_filter_tft_top #(
     assign input_tick = input_phase_next[NCO_BITS];
     assign output_tick = output_phase_next[NCO_BITS];
 
-    interp_44k1_4x_fir #(.DATA_BITS(DATA_BITS), .COEFF_BITS(18)) u_fir_44k1_4x (
-        .clk(clk), .rst_n(fir_rst_n), .din(fir_din), .din_valid(valid_to_44k1_4x),
-        .din_ready(ready_44k1_4x), .dout(dout_44k1_4x), .dout_valid(valid_44k1_4x)
-    );
-
-    interp_44k1_8x_fir #(.DATA_BITS(DATA_BITS), .COEFF_BITS(18)) u_fir_44k1_8x (
-        .clk(clk), .rst_n(fir_rst_n), .din(fir_din), .din_valid(valid_to_44k1_8x),
-        .din_ready(ready_44k1_8x), .dout(dout_44k1_8x), .dout_valid(valid_44k1_8x)
-    );
-
-    interp_44k1_128x_fir #(.DATA_BITS(DATA_BITS), .COEFF_BITS(18)) u_fir_44k1_128x (
-        .clk(clk), .rst_n(fir_rst_n), .din(fir_din), .din_valid(valid_to_44k1_128x),
-        .din_ready(ready_44k1_128x), .dout(dout_44k1_128x), .dout_valid(valid_44k1_128x)
-    );
-
-    interp_48k_4x_fir #(.DATA_BITS(DATA_BITS), .COEFF_BITS(18)) u_fir_48k_4x (
-        .clk(clk), .rst_n(fir_rst_n), .din(fir_din), .din_valid(valid_to_48k_4x),
-        .din_ready(ready_48k_4x), .dout(dout_48k_4x), .dout_valid(valid_48k_4x)
-    );
-
-    interp_48k_8x_fir #(.DATA_BITS(DATA_BITS), .COEFF_BITS(18)) u_fir_48k_8x (
-        .clk(clk), .rst_n(fir_rst_n), .din(fir_din), .din_valid(valid_to_48k_8x),
-        .din_ready(ready_48k_8x), .dout(dout_48k_8x), .dout_valid(valid_48k_8x)
-    );
-
-    interp_48k_128x_fir #(.DATA_BITS(DATA_BITS), .COEFF_BITS(18)) u_fir_48k_128x (
-        .clk(clk), .rst_n(fir_rst_n), .din(fir_din), .din_valid(valid_to_48k_128x),
-        .din_ready(ready_48k_128x), .dout(dout_48k_128x), .dout_valid(valid_48k_128x)
+    interp_shared_fir #(.DATA_BITS(DATA_BITS), .COEFF_BITS(18)) u_fir (
+        .clk(clk), .rst_n(fir_rst_n), .mode(mode_sel_active),
+        .din(fir_din), .din_valid(fir_din_valid), .din_ready(fir_din_ready),
+        .dout(fir_dout), .dout_valid(fir_dout_valid)
     );
 
     tft_8080_scan_driver u_tft (
