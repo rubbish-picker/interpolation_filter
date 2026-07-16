@@ -46,7 +46,8 @@ image.png
 requirement.jpg
 *.rpt
 
-reference
+reference/*
+!reference/*.md
 anotherversion/fpga/*.bit
 anotherversion/fpga/*.mcs
 anotherversion/fpga/*.prm

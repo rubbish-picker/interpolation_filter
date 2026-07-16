@@ -86,7 +86,8 @@ module interpolation_filter_top #(
     reg                       input_pending;
     reg                       input_overrun;
 
-    reg signed [DATA_BITS-1:0] out_fifo [0:FIFO_DEPTH-1];
+    (* ram_style = "block" *) reg signed [DATA_BITS-1:0] out_fifo [0:FIFO_DEPTH-1];
+    reg signed [DATA_BITS-1:0] fifo_head;
     reg [FIFO_ADDR_BITS-1:0] fifo_wr_ptr;
     reg [FIFO_ADDR_BITS-1:0] fifo_rd_ptr;
     reg [FIFO_ADDR_BITS:0]   fifo_count;
@@ -95,8 +96,6 @@ module interpolation_filter_top #(
     reg                      fifo_underflow;
 
     reg [23:0] led_cnt;
-    integer i;
-
     localparam [FIFO_ADDR_BITS:0] FIFO_DEPTH_COUNT = FIFO_DEPTH;
     localparam [FIFO_ADDR_BITS:0] FIFO_PREFILL_COUNT = FIFO_PREFILL;
 
@@ -108,6 +107,8 @@ module interpolation_filter_top #(
     wire fifo_full = (fifo_count == FIFO_DEPTH_COUNT);
     wire fifo_read = output_tick && output_started && !fifo_empty;
     wire fifo_write = fir_dout_valid && (!fifo_full || fifo_read);
+    wire [FIFO_ADDR_BITS-1:0] fifo_prefetch_ptr = fifo_read ?
+        fifo_rd_ptr + {{(FIFO_ADDR_BITS-1){1'b0}}, 1'b1} : fifo_rd_ptr;
 
     wire fir_rst_n = rst_n && !soft_rst;
 
@@ -288,8 +289,6 @@ module interpolation_filter_top #(
             output_started <= 1'b0;
             fifo_overflow <= 1'b0;
             fifo_underflow <= 1'b0;
-            for (i = 0; i < FIFO_DEPTH; i = i + 1)
-                out_fifo[i] <= {DATA_BITS{1'b0}};
         end else begin
             da_clk <= 1'b0;
 
@@ -297,14 +296,13 @@ module interpolation_filter_top #(
                 output_started <= 1'b1;
 
             if (fifo_write) begin
-                out_fifo[fifo_wr_ptr] <= fir_dout;
                 fifo_wr_ptr <= fifo_wr_ptr + {{(FIFO_ADDR_BITS-1){1'b0}}, 1'b1};
             end
             if (fir_dout_valid && !fifo_write)
                 fifo_overflow <= 1'b1;
 
             if (fifo_read) begin
-                da_data <= signed24_to_dac(out_fifo[fifo_rd_ptr]);
+                da_data <= signed24_to_dac(fifo_head);
                 da_clk <= 1'b1;
                 fifo_rd_ptr <= fifo_rd_ptr + {{(FIFO_ADDR_BITS-1){1'b0}}, 1'b1};
             end else if (output_tick && output_started) begin
@@ -323,6 +321,13 @@ module interpolation_filter_top #(
             end
         end
     end
+
+    always @(posedge clk) begin
+        if (fifo_write)
+            out_fifo[fifo_wr_ptr] <= fir_dout;
+    end
+    always @(posedge clk)
+        fifo_head <= out_fifo[fifo_prefetch_ptr];
 
     always @(posedge clk) begin
         if (!rst_n) begin

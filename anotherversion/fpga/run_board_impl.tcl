@@ -20,6 +20,7 @@ phys_opt_design -directive AggressiveExplore
 route_design -directive Explore
 report_utilization -file [file join $origin_dir board_utilization.rpt]
 report_timing_summary -file [file join $origin_dir board_timing.rpt]
+report_power -file [file join $origin_dir board_power.rpt]
 report_route_status -file [file join $origin_dir board_route_status.rpt]
 report_drc -file [file join $origin_dir board_drc.rpt]
 if {$WRITE_BITSTREAM} {

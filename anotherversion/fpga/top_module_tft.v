@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
 //==============================================================================
-// Board demo top without external AD/DA.
+// Internal-source board demo top with TFT and DAC output.
 //
 // Flow:
 //   internal 100 Hz test source -> selected interpolation FIR -> waveform capture
@@ -75,13 +75,7 @@ module interpolation_filter_tft_top #(
     localparam [31:0] TONE_INC_EXTERNAL_48K =
         ((EXTERNAL_TEST_TONE_HZ * 64'd4294967296) + 24000) / 48000;
 
-    localparam        DAC_LINK_TEST_ONLY     = 1'b0;
-    localparam        DAC_DEBUG_KEY_ENABLE   = 1'b0;
-    localparam        DAC_OUTPUT_ON_BOOT     = 1'b1;
-    localparam [5:0]  DAC_LINK_CLK_HALF_DIV  = 6'd11;
-    localparam [9:0]  DAC_LINK_HALF_SAMPLES  = 10'd9;
-    localparam [7:0]  DAC_LINK_LOW_CODE      = 8'h00;
-    localparam [7:0]  DAC_LINK_HIGH_CODE     = 8'hFF;
+    localparam DAC_OUTPUT_ON_BOOT = 1'b1;
 
     localparam [15:0] C_BLACK  = 16'h0000;
     localparam [15:0] C_BG     = 16'h0841;
@@ -102,7 +96,6 @@ module interpolation_filter_tft_top #(
     reg [2:0] mode_sel_active;
     reg       source_external_req;
     reg       source_external_active;
-    reg       dac_test_req;
     reg [2:0] key_mode;
     reg [15:0] key_scan_cnt;
     reg [1:0] key_col_idx;
@@ -127,16 +120,14 @@ module interpolation_filter_tft_top #(
     reg signed [DATA_BITS-1:0] fir_din;
     reg                        fir_din_valid;
 
-    reg signed [DATA_BITS-1:0] out_fifo [0:FIFO_DEPTH-1];
+    (* ram_style = "block" *) reg signed [DATA_BITS-1:0] out_fifo [0:FIFO_DEPTH-1];
+    reg signed [DATA_BITS-1:0] fifo_head;
     reg [FIFO_ADDR_BITS-1:0] fifo_wr_ptr;
     reg [FIFO_ADDR_BITS-1:0] fifo_rd_ptr;
     reg [FIFO_ADDR_BITS:0]   fifo_count;
     reg                      output_started;
     reg                      fifo_overflow;
     reg                      fifo_underflow;
-    reg [5:0]                dac_test_div;
-    reg [9:0]                dac_test_sample_count;
-    reg                      dac_test_level;
     reg [23:0]               dac_pulse_count;
     reg [7:0]                da_data_last;
     reg                      dac_data_changed;
@@ -148,14 +139,12 @@ module interpolation_filter_tft_top #(
     wire fir_rst_n = rst_n && !soft_rst;
     wire fifo_empty = (fifo_count == 0);
     wire fifo_full = (fifo_count == FIFO_DEPTH_COUNT);
-    wire dac_test_active = source_external_active && dac_test_req && DAC_DEBUG_KEY_ENABLE;
-    wire dac_test_output_active = DAC_LINK_TEST_ONLY || dac_test_active;
-    wire fifo_read = source_external_active && !dac_test_output_active && output_tick && output_started && !fifo_empty;
-    wire fifo_write = source_external_active && !dac_test_output_active && fir_dout_valid && (!fifo_full || fifo_read);
+    wire fifo_read = source_external_active && output_tick && output_started && !fifo_empty;
+    wire fifo_write = source_external_active && fir_dout_valid && (!fifo_full || fifo_read);
 
-    reg [8:0] input_wave_y [0:TFT_W-1];
-    reg [8:0] output_min_y [0:TFT_W-1];
-    reg [8:0] output_max_y [0:TFT_W-1];
+    (* ram_style = "block" *) reg [26:0] wave_history [0:511];
+    reg [26:0] wave_read_data;
+    reg [8:0] wave_valid_count;
     reg [8:0] capture_x;
     reg [8:0] out_curr_min_y;
     reg [8:0] out_curr_max_y;
@@ -176,8 +165,6 @@ module interpolation_filter_tft_top #(
     wire [8:0] wave_read_x;
     reg  [15:0] pixel_rgb;
 
-    integer i;
-
     localparam [FIFO_ADDR_BITS:0] FIFO_DEPTH_COUNT = FIFO_DEPTH;
     localparam [FIFO_ADDR_BITS:0] FIFO_PREFILL_COUNT = FIFO_PREFILL;
 
@@ -187,11 +174,17 @@ module interpolation_filter_tft_top #(
     assign beep = 1'b1;
     wire unused_ct_int = tft_ct_int;
     assign fir_dout_y = sample_to_y_with_gain(fir_dout, ratio_for_mode(mode_sel_active), 9'd236, 9'd172, 9'd300);
+    wire [FIFO_ADDR_BITS-1:0] fifo_prefetch_ptr = fifo_read ?
+        fifo_rd_ptr + {{(FIFO_ADDR_BITS-1){1'b0}}, 1'b1} : fifo_rd_ptr;
     wire [7:0] dac_fifo_code =
-        signed24_to_dac(dac_gain_compensate(out_fifo[fifo_rd_ptr], mode_sel_active));
+        signed24_to_dac(dac_gain_compensate(fifo_head, mode_sel_active));
     assign wave_read_sum = {1'b0, tft_x} + {1'b0, capture_x};
     assign wave_read_x = (wave_read_sum >= 10'd480) ?
         (wave_read_sum - 10'd480) : wave_read_sum[8:0];
+    wire [8:0] input_wave_read = wave_read_data[26:18];
+    wire [8:0] output_min_read = wave_read_data[17:9];
+    wire [8:0] output_max_read = wave_read_data[8:0];
+    wire wave_buffer_ready = (wave_valid_count == 9'd480);
 
     function automatic [2:0] sanitize_mode;
         input [2:0] raw_mode;
@@ -323,13 +316,6 @@ module interpolation_filter_tft_top #(
         end
     endfunction
 
-    function automatic dac_test_key;
-        input [3:0] key;
-        begin
-            dac_test_key = (key == 4'd13);
-        end
-    endfunction
-
     function automatic signed [DATA_BITS-1:0] sine_sample;
         input [31:0] phase;
         reg [15:0] mag;
@@ -386,11 +372,17 @@ module interpolation_filter_tft_top #(
         input [8:0] center_y;
         input [8:0] min_y;
         input [8:0] max_y;
-        reg signed [DATA_BITS+8-1:0] scaled;
+        reg signed [DATA_BITS+7:0] extended;
+        reg signed [DATA_BITS+7:0] scaled;
         reg signed [8:0] amp;
         integer yy;
         begin
-            scaled = sample * $signed({1'b0, gain});
+            extended = {{8{sample[DATA_BITS-1]}}, sample};
+            case (gain)
+                8'd4:    scaled = extended <<< 2;
+                8'd8:    scaled = extended <<< 3;
+                default: scaled = extended <<< 7;
+            endcase
             amp = scaled >>> 16;
             yy = center_y;
             yy = yy - amp;
@@ -497,243 +489,54 @@ module interpolation_filter_tft_top #(
         end
     endfunction
 
-    function automatic [47:0] external_glyph_row;
-        input [1:0] glyph;
-        input [5:0] row;
+    `include "tft_external_glyph_rom.vh"
+
+    reg [47:0] external_glyph_data;
+
+    function automatic [7:0] external_glyph_address;
+        input [8:0] x;
+        input [8:0] y;
+        reg [5:0] row;
         begin
-            external_glyph_row = 48'h000000000000;
-            case (glyph)
-                2'd0: begin
-                    case (row)
-                        6'd0: external_glyph_row = 48'h000000000000;
-                        6'd1: external_glyph_row = 48'h000000000000;
-                        6'd2: external_glyph_row = 48'h000000000000;
-                        6'd3: external_glyph_row = 48'h000000000000;
-                        6'd4: external_glyph_row = 48'h0000001E0000;
-                        6'd5: external_glyph_row = 48'h0007001E0000;
-                        6'd6: external_glyph_row = 48'h0007801E0000;
-                        6'd7: external_glyph_row = 48'h000F001E0000;
-                        6'd8: external_glyph_row = 48'h000F001E0000;
-                        6'd9: external_glyph_row = 48'h000E001E0000;
-                        6'd10: external_glyph_row = 48'h001E001E0000;
-                        6'd11: external_glyph_row = 48'h001E001E0000;
-                        6'd12: external_glyph_row = 48'h001FFF9E0000;
-                        6'd13: external_glyph_row = 48'h003FFF1E0000;
-                        6'd14: external_glyph_row = 48'h003FFF1E0000;
-                        6'd15: external_glyph_row = 48'h00780F1E4000;
-                        6'd16: external_glyph_row = 48'h00780F1EE000;
-                        6'd17: external_glyph_row = 48'h00F00F1FF000;
-                        6'd18: external_glyph_row = 48'h00E00E1EF800;
-                        6'd19: external_glyph_row = 48'h01E00E1E7800;
-                        6'd20: external_glyph_row = 48'h03C01E1E3C00;
-                        6'd21: external_glyph_row = 48'h07CC1E1E1E00;
-                        6'd22: external_glyph_row = 48'h0F9E1C1E0F00;
-                        6'd23: external_glyph_row = 48'h031FBC1E0F80;
-                        6'd24: external_glyph_row = 48'h0007F81E0780;
-                        6'd25: external_glyph_row = 48'h0003F81E03C0;
-                        6'd26: external_glyph_row = 48'h0001F01E01E0;
-                        6'd27: external_glyph_row = 48'h0000F01E01C0;
-                        6'd28: external_glyph_row = 48'h0001E01E0080;
-                        6'd29: external_glyph_row = 48'h0001E01E0000;
-                        6'd30: external_glyph_row = 48'h0003C01E0000;
-                        6'd31: external_glyph_row = 48'h0007801E0000;
-                        6'd32: external_glyph_row = 48'h000F001E0000;
-                        6'd33: external_glyph_row = 48'h001F001E0000;
-                        6'd34: external_glyph_row = 48'h003E001E0000;
-                        6'd35: external_glyph_row = 48'h007C001E0000;
-                        6'd36: external_glyph_row = 48'h01F8001E0000;
-                        6'd37: external_glyph_row = 48'h07F0001E0000;
-                        6'd38: external_glyph_row = 48'h07C0001E0000;
-                        6'd39: external_glyph_row = 48'h0380001E0000;
-                        6'd40: external_glyph_row = 48'h0000001E0000;
-                        default: external_glyph_row = 48'h000000000000;
-                    endcase
-                end
-                2'd1: begin
-                    case (row)
-                        6'd3: external_glyph_row = 48'h000100000000;
-                        6'd4: external_glyph_row = 48'h000380000000;
-                        6'd5: external_glyph_row = 48'h000780000000;
-                        6'd6: external_glyph_row = 48'h0003C0000000;
-                        6'd7: external_glyph_row = 48'h0001E00FFFC0;
-                        6'd8: external_glyph_row = 48'h0001E00FFFC0;
-                        6'd9: external_glyph_row = 48'h01FFFFCFFFC0;
-                        6'd10: external_glyph_row = 48'h01FFFFC70780;
-                        6'd11: external_glyph_row = 48'h01FFFFC70780;
-                        6'd12: external_glyph_row = 48'h00100E070780;
-                        6'd13: external_glyph_row = 48'h00780F070700;
-                        6'd14: external_glyph_row = 48'h00780F070F00;
-                        6'd15: external_glyph_row = 48'h003C1E070F00;
-                        6'd16: external_glyph_row = 48'h003C1E070E00;
-                        6'd17: external_glyph_row = 48'h001E1C070E00;
-                        6'd18: external_glyph_row = 48'h001E3C071E00;
-                        6'd19: external_glyph_row = 48'h03FFFFE71C00;
-                        6'd20: external_glyph_row = 48'h07FFFFE73C00;
-                        6'd21: external_glyph_row = 48'h07FFFFE71E00;
-                        6'd22: external_glyph_row = 48'h03FFFFE71F00;
-                        6'd23: external_glyph_row = 48'h000000070F00;
-                        6'd24: external_glyph_row = 48'h000000070780;
-                        6'd25: external_glyph_row = 48'h0000000703C0;
-                        6'd26: external_glyph_row = 48'h007FFF0703C0;
-                        6'd27: external_glyph_row = 48'h007FFF0701E0;
-                        6'd28: external_glyph_row = 48'h007FFF0701E0;
-                        6'd29: external_glyph_row = 48'h0070070700E0;
-                        6'd30: external_glyph_row = 48'h0070070700E0;
-                        6'd31: external_glyph_row = 48'h0070070701E0;
-                        6'd32: external_glyph_row = 48'h0070070703E0;
-                        6'd33: external_glyph_row = 48'h007007073FE0;
-                        6'd34: external_glyph_row = 48'h007007073FC0;
-                        6'd35: external_glyph_row = 48'h007007073F80;
-                        6'd36: external_glyph_row = 48'h007FFF071E00;
-                        6'd37: external_glyph_row = 48'h007FFF070000;
-                        6'd38: external_glyph_row = 48'h007FFF070000;
-                        6'd39: external_glyph_row = 48'h007007070000;
-                        6'd40: external_glyph_row = 48'h007007070000;
-                        6'd41: external_glyph_row = 48'h0070070F0000;
-                        default: external_glyph_row = 48'h000000000000;
-                    endcase
-                end
-                2'd2: begin
-                    case (row)
-                        6'd4: external_glyph_row = 48'h001C00707000;
-                        6'd5: external_glyph_row = 48'h001C00707000;
-                        6'd6: external_glyph_row = 48'h001C00707000;
-                        6'd7: external_glyph_row = 48'h001C1FFFFFC0;
-                        6'd8: external_glyph_row = 48'h001C1FFFFFC0;
-                        6'd9: external_glyph_row = 48'h001C1FFFFFC0;
-                        6'd10: external_glyph_row = 48'h001C00707000;
-                        6'd11: external_glyph_row = 48'h001C00707000;
-                        6'd12: external_glyph_row = 48'h001C00707000;
-                        6'd13: external_glyph_row = 48'h07FFE0000000;
-                        6'd14: external_glyph_row = 48'h07FFE7FFFF00;
-                        6'd15: external_glyph_row = 48'h03FFE7FFFF00;
-                        6'd16: external_glyph_row = 48'h003C07000700;
-                        6'd17: external_glyph_row = 48'h003C07000700;
-                        6'd18: external_glyph_row = 48'h003C07000700;
-                        6'd19: external_glyph_row = 48'h007C07FFFF00;
-                        6'd20: external_glyph_row = 48'h007D87FFFF00;
-                        6'd21: external_glyph_row = 48'h007F87FFFF00;
-                        6'd22: external_glyph_row = 48'h00FDC7000700;
-                        6'd23: external_glyph_row = 48'h00FDE7000700;
-                        6'd24: external_glyph_row = 48'h01FCE7FFFF00;
-                        6'd25: external_glyph_row = 48'h01DCF7FFFF00;
-                        6'd26: external_glyph_row = 48'h03DC47FFFF00;
-                        6'd27: external_glyph_row = 48'h079C00070000;
-                        6'd28: external_glyph_row = 48'h0F1C00070000;
-                        6'd29: external_glyph_row = 48'h071C000F0000;
-                        6'd30: external_glyph_row = 48'h021C1FFFFFE0;
-                        6'd31: external_glyph_row = 48'h001C1FFFFFE0;
-                        6'd32: external_glyph_row = 48'h001C1FFFFFC0;
-                        6'd33: external_glyph_row = 48'h001C001FE000;
-                        6'd34: external_glyph_row = 48'h001C003CF000;
-                        6'd35: external_glyph_row = 48'h001C00787800;
-                        6'd36: external_glyph_row = 48'h001C00F03C00;
-                        6'd37: external_glyph_row = 48'h001C03E03F00;
-                        6'd38: external_glyph_row = 48'h001C0FC01FC0;
-                        6'd39: external_glyph_row = 48'h001C7F8007E0;
-                        6'd40: external_glyph_row = 48'h001C3E0003E0;
-                        6'd41: external_glyph_row = 48'h001C180000C0;
-                        default: external_glyph_row = 48'h000000000000;
-                    endcase
-                end
-                default: begin
-                    case (row)
-                        6'd4: external_glyph_row = 48'h000000F00000;
-                        6'd5: external_glyph_row = 48'h000000F06000;
-                        6'd6: external_glyph_row = 48'h000000F1F000;
-                        6'd7: external_glyph_row = 48'h000000F0F000;
-                        6'd8: external_glyph_row = 48'h000000F07800;
-                        6'd9: external_glyph_row = 48'h000000F07C00;
-                        6'd10: external_glyph_row = 48'h000000F03800;
-                        6'd11: external_glyph_row = 48'h000000F01000;
-                        6'd12: external_glyph_row = 48'h07FFFFFFFF80;
-                        6'd13: external_glyph_row = 48'h07FFFFFFFF80;
-                        6'd14: external_glyph_row = 48'h07FFFFFFFF80;
-                        6'd15: external_glyph_row = 48'h03E000780F80;
-                        6'd16: external_glyph_row = 48'h000000780000;
-                        6'd17: external_glyph_row = 48'h000000780000;
-                        6'd18: external_glyph_row = 48'h000000780000;
-                        6'd19: external_glyph_row = 48'h000000780000;
-                        6'd20: external_glyph_row = 48'h000000380000;
-                        6'd21: external_glyph_row = 48'h01FFFF3C0000;
-                        6'd22: external_glyph_row = 48'h01FFFF3C0000;
-                        6'd23: external_glyph_row = 48'h01FFFF3C0000;
-                        6'd24: external_glyph_row = 48'h0003C01C0000;
-                        6'd25: external_glyph_row = 48'h0003C01E0000;
-                        6'd26: external_glyph_row = 48'h0003C01E0000;
-                        6'd27: external_glyph_row = 48'h0003C01E0000;
-                        6'd28: external_glyph_row = 48'h0003C00F0000;
-                        6'd29: external_glyph_row = 48'h0003C00F0000;
-                        6'd30: external_glyph_row = 48'h0003C0070000;
-                        6'd31: external_glyph_row = 48'h0003C0078000;
-                        6'd32: external_glyph_row = 48'h0003C087C180;
-                        6'd33: external_glyph_row = 48'h0003CF83C1E0;
-                        6'd34: external_glyph_row = 48'h0003FF83E1E0;
-                        6'd35: external_glyph_row = 48'h001FFF01F1E0;
-                        6'd36: external_glyph_row = 48'h03FFF000F9E0;
-                        6'd37: external_glyph_row = 48'h03FF0000FFE0;
-                        6'd38: external_glyph_row = 48'h01F800007FC0;
-                        6'd39: external_glyph_row = 48'h01C000003FC0;
-                        6'd40: external_glyph_row = 48'h000000000F80;
-                        6'd41: external_glyph_row = 48'h000000000300;
-                        default: external_glyph_row = 48'h000000000000;
-                    endcase
-                end
-            endcase
+            row = ((y >= 9'd136) && (y < 9'd184)) ? y - 9'd136 : 6'd0;
+            if ((x >= 9'd108) && (x < 9'd156))
+                external_glyph_address = {2'd0, row};
+            else if ((x >= 9'd180) && (x < 9'd228))
+                external_glyph_address = {2'd1, row};
+            else if ((x >= 9'd252) && (x < 9'd300))
+                external_glyph_address = {2'd2, row};
+            else if ((x >= 9'd324) && (x < 9'd372))
+                external_glyph_address = {2'd3, row};
+            else
+                external_glyph_address = 8'd0;
         end
     endfunction
+
+    wire [7:0] external_glyph_read_address = external_glyph_address(tft_x, tft_y);
+    always @(posedge clk)
+        external_glyph_data <= external_glyph_rom[external_glyph_read_address];
 
     function automatic external_mode_pixel;
         input [8:0] x;
         input [8:0] y;
-        integer lx;
-        integer ly;
-        integer pi;
-        integer cx;
         integer gx;
-        reg [47:0] glyph_bits;
         begin
             external_mode_pixel = 1'b0;
-            if ((x >= 9'd96) && (x < 9'd384) && (y >= 9'd136) && (y < 9'd184)) begin
-                lx = x - 9'd96;
-                ly = y - 9'd136;
-                pi = lx / 72;
-                cx = lx - (pi * 72);
-                if ((cx >= 12) && (cx < 60)) begin
-                    gx = cx - 12;
-                    glyph_bits = external_glyph_row(pi[1:0], ly[5:0]);
-                    external_mode_pixel = glyph_bits[47 - gx];
+            gx = 0;
+            if ((y >= 9'd136) && (y < 9'd184)) begin
+                if ((x >= 9'd108) && (x < 9'd156)) begin
+                    gx = x - 9'd108;
+                    external_mode_pixel = external_glyph_data[47-gx];
+                end else if ((x >= 9'd180) && (x < 9'd228)) begin
+                    gx = x - 9'd180;
+                    external_mode_pixel = external_glyph_data[47-gx];
+                end else if ((x >= 9'd252) && (x < 9'd300)) begin
+                    gx = x - 9'd252;
+                    external_mode_pixel = external_glyph_data[47-gx];
+                end else if ((x >= 9'd324) && (x < 9'd372)) begin
+                    gx = x - 9'd324;
+                    external_mode_pixel = external_glyph_data[47-gx];
                 end
-            end
-        end
-    endfunction
-
-    function automatic dac_bit_area_pixel;
-        input [8:0] x;
-        input [8:0] y;
-        integer lx;
-        begin
-            dac_bit_area_pixel = 1'b0;
-            if ((x >= 9'd304) && (x < 9'd432) && (y >= 9'd270) && (y <= 9'd287)) begin
-                lx = x - 9'd304;
-                dac_bit_area_pixel = ((lx & 15) <= 9);
-            end
-        end
-    endfunction
-
-    function automatic dac_bit_on_pixel;
-        input [8:0] x;
-        input [8:0] y;
-        input [7:0] data;
-        integer lx;
-        integer bit_idx;
-        begin
-            dac_bit_on_pixel = 1'b0;
-            if (dac_bit_area_pixel(x, y)) begin
-                lx = x - 9'd304;
-                bit_idx = lx >> 4;
-                if (bit_idx < 8)
-                    dac_bit_on_pixel = data[bit_idx];
             end
         end
     endfunction
@@ -829,16 +632,6 @@ module interpolation_filter_tft_top #(
                 3'd5: begin
                     case (pos)
                         0:text_char="O"; 1:text_char="U"; 2:text_char="T";
-                        default:text_char=" ";
-                    endcase
-                end
-                3'd6: begin
-                    case (pos)
-                        0:text_char="M"; 1:text_char={5'd0, mode} + "1";
-                        3:text_char="O"; 4:text_char="U"; 5:text_char="T";
-                        7:text_char="F"; 8:text_char="I"; 9:text_char="F"; 10:text_char="O";
-                        12:text_char="E"; 13:text_char="R"; 14:text_char="R";
-                        16:text_char="T"; 17:text_char="S"; 18:text_char="T";
                         default:text_char=" ";
                     endcase
                 end
@@ -944,7 +737,6 @@ module interpolation_filter_tft_top #(
         if (!rst_n) begin
             key_mode <= 3'd5;
             source_external_req <= DAC_OUTPUT_ON_BOOT;
-            dac_test_req <= 1'b0;
             key_scan_cnt <= 16'd0;
             key_col_idx <= 2'd0;
             key_col <= 4'b1110;
@@ -981,9 +773,6 @@ module interpolation_filter_tft_top #(
                             key_pressed_latched <= 1'b1;
                         end else if (source_toggle_key(key_frame_final)) begin
                             source_external_req <= !source_external_req;
-                            key_pressed_latched <= 1'b1;
-                        end else if (dac_test_key(key_frame_final)) begin
-                            dac_test_req <= !dac_test_req;
                             key_pressed_latched <= 1'b1;
                         end
                     end
@@ -1053,64 +842,19 @@ module interpolation_filter_tft_top #(
             output_started <= 1'b0;
             fifo_overflow <= 1'b0;
             fifo_underflow <= 1'b0;
-            dac_test_div <= 6'd0;
-            dac_test_sample_count <= 10'd0;
-            dac_test_level <= 1'b0;
             dac_pulse_count <= 24'd0;
             da_data_last <= 8'd128;
             dac_data_changed <= 1'b0;
             dac_clk_pending <= 1'b0;
-            for (i = 0; i < FIFO_DEPTH; i = i + 1)
-                out_fifo[i] <= {DATA_BITS{1'b0}};
         end else begin
             da_clk <= dac_clk_pending;
             dac_clk_pending <= 1'b0;
 
-            if (dac_test_output_active) begin
-                da_clk <= da_clk;
-                output_started <= 1'b0;
-                fifo_overflow <= 1'b0;
-                fifo_underflow <= 1'b0;
-                fifo_wr_ptr <= {FIFO_ADDR_BITS{1'b0}};
-                fifo_rd_ptr <= {FIFO_ADDR_BITS{1'b0}};
-                fifo_count <= {(FIFO_ADDR_BITS+1){1'b0}};
-                dac_clk_pending <= 1'b0;
-
-                if (dac_test_div == DAC_LINK_CLK_HALF_DIV) begin
-                    dac_test_div <= 6'd0;
-                    da_clk <= !da_clk;
-
-                    if (da_clk) begin
-                        dac_pulse_count <= dac_pulse_count + 24'd1;
-
-                        if (dac_test_sample_count == DAC_LINK_HALF_SAMPLES) begin
-                            dac_test_sample_count <= 10'd0;
-                            dac_test_level <= !dac_test_level;
-                            da_data <= (!dac_test_level) ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
-                            if (da_data_last != ((!dac_test_level) ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE))
-                                dac_data_changed <= 1'b1;
-                            da_data_last <= (!dac_test_level) ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
-                        end else begin
-                            dac_test_sample_count <= dac_test_sample_count + 10'd1;
-                            da_data <= dac_test_level ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
-                            if (da_data_last != (dac_test_level ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE))
-                                dac_data_changed <= 1'b1;
-                            da_data_last <= dac_test_level ? DAC_LINK_HIGH_CODE : DAC_LINK_LOW_CODE;
-                        end
-                    end
-                end else begin
-                    dac_test_div <= dac_test_div + 6'd1;
-                end
-            end else if (source_external_active) begin
-                dac_test_div <= 6'd0;
-                dac_test_sample_count <= 10'd0;
-                dac_test_level <= 1'b0;
-
+            if (source_external_active) begin
                 if (!output_started && (fifo_count >= FIFO_PREFILL_COUNT))
                     output_started <= 1'b1;
 
                 if (fifo_write) begin
-                    out_fifo[fifo_wr_ptr] <= fir_dout;
                     fifo_wr_ptr <= fifo_wr_ptr + {{(FIFO_ADDR_BITS-1){1'b0}}, 1'b1};
                 end
                 if (fir_dout_valid && !fifo_write)
@@ -1139,9 +883,6 @@ module interpolation_filter_tft_top #(
                     output_started <= 1'b0;
             end else begin
                 da_data <= 8'd128;
-                dac_test_div <= 6'd0;
-                dac_test_sample_count <= 10'd0;
-                dac_test_level <= 1'b0;
                 dac_pulse_count <= 24'd0;
                 da_data_last <= 8'd128;
                 dac_data_changed <= 1'b0;
@@ -1149,6 +890,16 @@ module interpolation_filter_tft_top #(
             end
         end
     end
+
+    // Write and prefetch through independent ports of a true dual-port BRAM.
+    // FIFO output starts only after a 16-word prefill, so the head word is
+    // always available before the first DAC read.
+    always @(posedge clk) begin
+        if (fifo_write)
+            out_fifo[fifo_wr_ptr] <= fir_dout;
+    end
+    always @(posedge clk)
+        fifo_head <= out_fifo[fifo_prefetch_ptr];
 
     always @(posedge clk) begin
         if (!rst_n || soft_rst) begin
@@ -1163,11 +914,7 @@ module interpolation_filter_tft_top #(
             output_count_latched <= 32'd0;
             ratio_pass_latched <= 1'b0;
             warm_latched <= 1'b0;
-            for (i = 0; i < TFT_W; i = i + 1) begin
-                input_wave_y[i] <= 9'd104;
-                output_min_y[i] <= 9'd236;
-                output_max_y[i] <= 9'd236;
-            end
+            wave_valid_count <= 9'd0;
         end else begin
             if (fir_dout_valid) begin
                 output_count <= output_count + 32'd1;
@@ -1178,9 +925,8 @@ module interpolation_filter_tft_top #(
 
             if (fir_din_valid) begin
                 input_count <= input_count + 24'd1;
-                input_wave_y[capture_x] <= sample_to_y(fir_din, 9'd104, 9'd40, 9'd168);
-                output_min_y[capture_x] <= out_curr_seen ? out_curr_min_y : 9'd236;
-                output_max_y[capture_x] <= out_curr_seen ? out_curr_max_y : 9'd236;
+                if (wave_valid_count < 9'd480)
+                    wave_valid_count <= wave_valid_count + 9'd1;
                 out_curr_min_y <= 9'd236;
                 out_curr_max_y <= 9'd236;
                 out_curr_seen <= 1'b0;
@@ -1205,6 +951,20 @@ module interpolation_filter_tft_top #(
         end
     end
 
+    // The TFT controller holds tft_x/tft_y for four clocks, leaving ample time
+    // for this synchronous BRAM read before pixel_rgb is sampled.
+    wire [26:0] wave_write_data = {
+        sample_to_y(fir_din, 9'd104, 9'd40, 9'd168),
+        out_curr_seen ? out_curr_min_y : 9'd236,
+        out_curr_seen ? out_curr_max_y : 9'd236
+    };
+    always @(posedge clk) begin
+        if (fir_din_valid)
+            wave_history[capture_x] <= wave_write_data;
+    end
+    always @(posedge clk)
+        wave_read_data <= wave_history[wave_read_x];
+
     always @* begin
         pixel_rgb = C_BG;
 
@@ -1212,24 +972,6 @@ module interpolation_filter_tft_top #(
             pixel_rgb = C_BLACK;
             if (external_mode_pixel(tft_x, tft_y))
                 pixel_rgb = C_WHITE;
-            if (text_pixel1(tft_x, tft_y, 9'd58, 9'd222, 3'd6, mode_sel_active, 1'b1))
-                pixel_rgb = C_WHITE;
-            if ((tft_x >= 9'd82) && (tft_x <= 9'd96) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
-                pixel_rgb = (dac_pulse_count != 24'd0) ? (dac_pulse_count[15] ? C_GREEN : C_CYAN) : C_RED;
-            if ((tft_x >= 9'd130) && (tft_x <= 9'd258) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
-                pixel_rgb = C_DIM;
-            if ((tft_x >= 9'd130) && (tft_x < (9'd130 + {2'b00, fifo_count[8:2]})) &&
-                (tft_y >= 9'd238) && (tft_y <= 9'd247))
-                pixel_rgb = C_GREEN;
-            if ((tft_x >= 9'd278) && (tft_x <= 9'd292) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
-                pixel_rgb = (fifo_overflow || fifo_underflow) ? C_RED : C_GREEN;
-            if ((tft_x >= 9'd326) && (tft_x <= 9'd340) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
-                pixel_rgb = dac_test_output_active ? C_YELLOW : C_DIM;
-            if (dac_bit_area_pixel(tft_x, tft_y))
-                pixel_rgb = dac_bit_on_pixel(tft_x, tft_y, da_data) ? C_YELLOW : C_DIM;
-            if (dac_data_changed && (tft_x >= 9'd58) && (tft_x <= 9'd458) &&
-                (tft_y >= 9'd300) && (tft_y <= 9'd306))
-                pixel_rgb = C_GREEN;
         end else begin
             if (tft_y < 9'd38)
                 pixel_rgb = C_BLACK;
@@ -1256,15 +998,15 @@ module interpolation_filter_tft_top #(
              ((tft_y >= 9'd174) && (tft_y <= 9'd298))))
             pixel_rgb = C_YELLOW;
 
-        if ((wave_read_x[4:0] == 5'd0) && between_y(tft_y, 9'd104, input_wave_y[wave_read_x]))
+        if (wave_buffer_ready && (wave_read_x[4:0] == 5'd0) && between_y(tft_y, 9'd104, input_wave_read))
             pixel_rgb = C_DIM;
-        if (input_draw_col(wave_read_x) &&
-            (tft_y + 9'd2 >= input_wave_y[wave_read_x]) &&
-            (tft_y <= input_wave_y[wave_read_x] + 9'd2))
+        if (wave_buffer_ready && input_draw_col(wave_read_x) &&
+            (tft_y + 9'd2 >= input_wave_read) &&
+            (tft_y <= input_wave_read + 9'd2))
             pixel_rgb = C_GREEN;
-        if (output_draw_col(mode_sel_active, wave_read_x) &&
-            (tft_y + 9'd2 >= output_min_y[wave_read_x]) &&
-            (tft_y <= output_max_y[wave_read_x] + 9'd2))
+        if (wave_buffer_ready && output_draw_col(mode_sel_active, wave_read_x) &&
+            (tft_y + 9'd2 >= output_min_read) &&
+            (tft_y <= output_max_read + 9'd2))
             pixel_rgb = C_CYAN;
 
         if ((tft_x >= 9'd390) && (tft_x <= 9'd468) && (tft_y >= 9'd8) && (tft_y <= 9'd31))
@@ -1302,9 +1044,7 @@ module interpolation_filter_tft_top #(
         if (!rst_n) begin
             led <= 1'b0;
         end else begin
-            if (dac_test_output_active)
-                led <= dac_pulse_count[20];
-            else if (source_external_active)
+            if (source_external_active)
                 led <= dac_pulse_count[15] && !(fifo_overflow || fifo_underflow);
             else
                 led <= warm_latched && ratio_pass_latched;

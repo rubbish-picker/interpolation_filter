@@ -35,6 +35,8 @@ module interp_shared_fir #(
     reg       s2_phase;
     reg [5:0] s3_phase;
     reg [5:0] term_index;
+    reg       term_valid;
+    reg [30:0] active_term_q;
 
     (* use_dsp = "yes" *) reg signed [ACC_BITS-1:0] mac_acc;
     reg signed [DATA_BITS-1:0] pending_stage1_sample;
@@ -86,10 +88,13 @@ module interp_shared_fir #(
         endcase
     end
 
-    wire [8:0] active_term_base = shared_term_base(active_bank, active_phase);
-    wire [5:0] active_term_count = shared_term_count(active_bank, active_phase);
-    wire [8:0] active_term_address = active_term_base + term_index;
-    wire [30:0] active_term = shared_term_rom[active_term_address];
+    wire [14:0] active_term_meta = shared_term_meta(active_bank, active_phase);
+    wire [8:0] active_term_base = active_term_meta[14:6];
+    wire [5:0] active_term_count = active_term_meta[5:0];
+    wire [5:0] next_term_index = term_index + 6'd1;
+    wire [8:0] active_term_address = active_term_base +
+        (term_valid ? {3'd0, next_term_index} : {3'd0, term_index});
+    wire [30:0] active_term = active_term_q;
     wire active_pair = active_term[30];
     wire [5:0] active_age_b = active_term[29:24];
     wire [5:0] active_age_a = active_term[23:18];
@@ -178,6 +183,13 @@ module interp_shared_fir #(
 
     assign din_ready = (state == ST_IDLE);
 
+    // One-cycle synchronous read maps the complete coefficient/age descriptor
+    // table into a single RAMB18.  The MAC states overlap the next descriptor
+    // fetch with the current multiply-accumulate.
+    always @(posedge clk) begin
+        active_term_q <= shared_term_rom[active_term_address];
+    end
+
     always @(posedge clk) begin
         if (!rst_n) begin
             state <= ST_IDLE;
@@ -186,6 +198,7 @@ module interp_shared_fir #(
             s2_phase <= 1'b0;
             s3_phase <= 6'd0;
             term_index <= 6'd0;
+            term_valid <= 1'b0;
             mac_acc <= {ACC_BITS{1'b0}};
             pending_stage1_sample <= {DATA_BITS{1'b0}};
             pending_stage2_sample <= {DATA_BITS{1'b0}};
@@ -212,15 +225,19 @@ module interp_shared_fir #(
                         s2_phase <= 1'b0;
                         s3_phase <= 6'd0;
                         term_index <= 6'd0;
+                        term_valid <= 1'b0;
                         mac_acc <= {ACC_BITS{1'b0}};
                         state <= ST_S1_MAC;
                     end
                 end
 
                 ST_S1_MAC: begin
-                    if (term_index == active_term_count-1) begin
+                    if (!term_valid) begin
+                        term_valid <= 1'b1;
+                    end else if (term_index == active_term_count-1) begin
                         pending_stage1_sample <= quantize_acc(mac_sum);
                         term_index <= 6'd0;
+                        term_valid <= 1'b0;
                         mac_acc <= {ACC_BITS{1'b0}};
                         state <= ST_S2_LOAD;
                     end else begin
@@ -236,14 +253,18 @@ module interp_shared_fir #(
                         s2_valid_count <= s2_valid_count + 4'd1;
                     s2_phase <= 1'b0;
                     term_index <= 6'd0;
+                    term_valid <= 1'b0;
                     mac_acc <= {ACC_BITS{1'b0}};
                     state <= ST_S2_MAC;
                 end
 
                 ST_S2_MAC: begin
-                    if (term_index == active_term_count-1) begin
+                    if (!term_valid) begin
+                        term_valid <= 1'b1;
+                    end else if (term_index == active_term_count-1) begin
                         pending_stage2_sample <= quantize_acc(mac_sum);
                         term_index <= 6'd0;
+                        term_valid <= 1'b0;
                         mac_acc <= {ACC_BITS{1'b0}};
                         state <= ST_S3_LOAD;
                     end else begin
@@ -255,6 +276,7 @@ module interp_shared_fir #(
                 ST_S3_LOAD: begin
                     s3_phase <= 6'd0;
                     term_index <= 6'd0;
+                    term_valid <= 1'b0;
                     mac_acc <= {ACC_BITS{1'b0}};
                     if (s3_bypass) begin
                         pending_output <= pending_stage2_sample;
@@ -269,9 +291,12 @@ module interp_shared_fir #(
                 end
 
                 ST_S3_MAC: begin
-                    if (term_index == active_term_count-1) begin
+                    if (!term_valid) begin
+                        term_valid <= 1'b1;
+                    end else if (term_index == active_term_count-1) begin
                         pending_output <= quantize_acc(mac_sum);
                         term_index <= 6'd0;
+                        term_valid <= 1'b0;
                         mac_acc <= {ACC_BITS{1'b0}};
                         state <= ST_S3_OUT;
                     end else begin
@@ -286,16 +311,19 @@ module interp_shared_fir #(
                     if (s3_phase < s3_phase_count-1) begin
                         s3_phase <= s3_phase + 6'd1;
                         term_index <= 6'd0;
+                        term_valid <= 1'b0;
                         mac_acc <= {ACC_BITS{1'b0}};
                         state <= ST_S3_MAC;
                     end else if (!s2_phase) begin
                         s2_phase <= 1'b1;
                         term_index <= 6'd0;
+                        term_valid <= 1'b0;
                         mac_acc <= {ACC_BITS{1'b0}};
                         state <= ST_S2_MAC;
                     end else if (!s1_phase) begin
                         s1_phase <= 1'b1;
                         term_index <= 6'd0;
+                        term_valid <= 1'b0;
                         mac_acc <= {ACC_BITS{1'b0}};
                         state <= ST_S1_MAC;
                     end else begin

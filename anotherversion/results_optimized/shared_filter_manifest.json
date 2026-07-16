@@ -14,7 +14,8 @@
       "phase_term_counts": [
         1,
         27
-      ]
+      ],
+      "required_accumulator_bits": 42
     },
     {
       "id": 1,
@@ -28,7 +29,8 @@
       "phase_term_counts": [
         5,
         1
-      ]
+      ],
+      "required_accumulator_bits": 41
     },
     {
       "id": 2,
@@ -42,7 +44,8 @@
       "phase_term_counts": [
         1,
         4
-      ]
+      ],
+      "required_accumulator_bits": 41
     },
     {
       "id": 3,
@@ -86,7 +89,8 @@
         5,
         5,
         5
-      ]
+      ],
+      "required_accumulator_bits": 37
     },
     {
       "id": 4,
@@ -100,7 +104,8 @@
       "phase_term_counts": [
         19,
         1
-      ]
+      ],
+      "required_accumulator_bits": 42
     },
     {
       "id": 5,
@@ -114,7 +119,8 @@
       "phase_term_counts": [
         1,
         6
-      ]
+      ],
+      "required_accumulator_bits": 41
     },
     {
       "id": 6,
@@ -128,7 +134,8 @@
       "phase_term_counts": [
         5,
         1
-      ]
+      ],
+      "required_accumulator_bits": 41
     },
     {
       "id": 7,
@@ -172,7 +179,8 @@
         5,
         5,
         4
-      ]
+      ],
+      "required_accumulator_bits": 37
     }
   ],
   "bank_lookup": {
