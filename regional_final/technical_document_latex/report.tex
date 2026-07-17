@@ -99,7 +99,7 @@
 
 在硬件实现上，RTL 核采用多相 FIR 结构，避免显式插入 127 个零样本带来的无效乘加运算；同时采用顺序 MAC 复用策略，在保证功能正确的前提下降低 DSP 资源开销。针对 44.1 kHz、128 倍目标模式，三级滤波器抽头数分别为 85、17 和 163，其中第三级按 32 个相位组织，每相位最多 6 个抽头。RTL 接口采用 \sig{din\_valid}/\sig{din\_ready} 和 \sig{dout\_valid} 握手方式，便于和板级输入源、FIFO、DAC 以及显示模块连接。
 
-验证结果表明，MATLAB 系数审核中 10 Hz 至 20 kHz 通带波动峰峰值为 0.03099 dB，阻带衰减为 77.58 dB，满足题目通带波动不超过 $\pm$0.05 dB、阻带衰减不低于 70 dB 的要求。\textbf{RTL 功能仿真对 13 个输入样本进行验证，128 倍模式实际输出 1664 个样本，与 $13\times 128$ 的理论输出数量一致，且与 MATLAB 定点参考模型逐点完全一致。布局布线后结果显示，44.1 kHz、128 倍单模式 FIR 核占用 1031 个 LUT、1559 个触发器、3 个 DSP 和 0 个 BRAM，在 40 ns 时钟约束下 WNS 为 20.711 ns，无时序违例}；完整六模式 TFT/DAC 展示系统占用 10647 个 LUT、18386 个触发器、13 个 DSP48E1 和 4 个 RAMB18，在 50 MHz 系统时钟下 WNS 为 3.102 ns，Vivado 估算总功耗为 0.107 W，可满足板级运行需求。
+验证结果表明，MATLAB 系数审核中 10 Hz 至 20 kHz 通带波动峰峰值为 0.03099 dB，阻带衰减为 77.58 dB，满足题目通带波动不超过 $\pm$0.05 dB、阻带衰减不低于 70 dB 的要求。RTL 功能仿真对 13 个输入样本进行验证，128 倍模式实际输出 1664 个样本，与 $13\times 128$ 的理论输出数量一致，且与 MATLAB 定点参考模型逐点完全一致。布局布线后结果显示，44.1 kHz、128 倍单模式 FIR 核占用 1031 个 LUT、1559 个触发器、3 个 DSP 和 0 个 BRAM，在 40 ns 时钟约束下 WNS 为 20.711 ns，无时序违例；完整六模式 TFT/DAC 展示系统占用 10647 个 LUT、18386 个触发器、13 个 DSP48E1 和 4 个 RAMB18，在 50 MHz 系统时钟下 WNS 为 3.102 ns，Vivado 估算总功耗为 0.107 W，可满足板级运行需求。
 
 \vspace{0.8em}
 \noindent 关键词：插值滤波器；多相 FIR；线性相位；FPGA；音频重构；资源复用；RTL 验证
@@ -377,10 +377,13 @@ end
 这段代码用于支撑本文的字长优化策略：先通过 MATLAB 扫描得到可满足频响指标的最低系数位宽，再在 RTL 中采用略高的 18 bit 系数作为工程裕量，从而兼顾资源占用和频响可靠性。
 
 \subsection{频响审核结果}
-图 \ref{fig:freq-response} 给出了由 MATLAB 导出系数计算得到的三级级联幅频响应。可以看到 20 kHz 后响应快速衰减，阻带镜像得到有效抑制；通带波动和阻带衰减的定量结果见表 \ref{tab:matlab-result}。
+图 \ref{fig:freq-response} 给出了由 MATLAB 导出系数计算得到的三级级联全频段幅频响应，可以看到 20 kHz 后响应快速衰减，阻带镜像得到有效抑制。图 \ref{fig:passband-response} 将 0 至 20 kHz 单独绘制，可以直接观察通带曲线与 $\pm0.05$ dB 指标包络之间的裕量；通带波动和阻带衰减的定量结果见表 \ref{tab:matlab-result}。
 
-\figone{0.96}{response_fs44100_mode128.png}{44.1 kHz 输入、128 倍插值三级级联 FIR 频响}
+\figone{0.96}{response_fs44100_mode128.png}{44.1 kHz 输入、128 倍插值三级级联 FIR 全频段响应}
 \label{fig:freq-response}
+
+\figone{0.92}{response_fs44100_mode128_passband.png}{44.1 kHz 输入、128 倍插值的 0 至 20 kHz 通带响应}
+\label{fig:passband-response}
 
 \begin{center}
   \captionsetup{type=table}
@@ -403,7 +406,42 @@ end
 \end{center}
 
 \subsection{系数量化策略}
-MATLAB 设计流程同时进行了系数量化位宽审核。审核结果显示，系数量化到 16 bit 时仍可满足通带和阻带指标；RTL 实现中采用 18 bit 系数，为系数量化误差预留额外裕量。该策略兼顾了指标可靠性与硬件资源开销：在设计阶段通过位宽扫描确定最低可行位宽，在 RTL 阶段采用略高位宽保证板级实现的鲁棒性。
+设 MATLAB 生成的浮点抽头系数为 $h$，系数总位宽为 $B$，本设计采用 1 bit 符号位和 $B-1$ bit 小数位。首先将浮点系数乘以缩放因子 $2^{B-1}$，经四舍五入和有符号范围饱和后得到硬件中保存的整数系数：
+
+\begin{equation}
+q_B=\operatorname{clip}\!\left(
+\operatorname{round}\!\left(h\,2^{B-1}\right),
+-2^{B-1},\;2^{B-1}-1
+\right),
+\label{eq:coeff-quant-int}
+\end{equation}
+
+其中，$\operatorname{round}(\cdot)$ 表示舍入至最邻近整数，$\operatorname{clip}(x,a,b)=\min(\max(x,a),b)$ 表示将整数限制在 $[a,b]$ 范围内，防止有限位宽溢出。用于 MATLAB 量化后频响审核的等效实数系数为
+
+\begin{equation}
+h_q=\frac{q_B}{2^{B-1}}.
+\label{eq:coeff-quant-real}
+\end{equation}
+
+对于 RTL 采用的 18 bit Q1.17 系数，$B=18$，缩放因子为 $2^{17}=131072$，整数范围为 $[-131072,131071]$，系数分辨率为
+
+\begin{equation}
+\mathrm{LSB}=2^{-17}\approx7.6294\times10^{-6}.
+\label{eq:coeff-lsb}
+\end{equation}
+
+在未发生饱和时，四舍五入带来的单个系数量化误差不超过 $\frac{1}{2}\mathrm{LSB}=2^{-18}$。以一级 FIR 中心附近的浮点系数 $h=0.4953350834$ 为例，其量化过程为
+
+\begin{equation}
+q_{18}=\operatorname{round}(0.4953350834\times131072)=64925,
+\qquad
+h_q=\frac{64925}{131072}\approx0.495338440.
+\label{eq:coeff-quant-example}
+\end{equation}
+
+因此 RTL 系数查找表中保存的是整数常量 \code{18'sd64925}。执行乘累加后，数据通路统一右移 17 bit 恢复 Q1.17 的缩放关系，并在右移前加入 $2^{16}$ 完成舍入。
+
+MATLAB 设计流程同时进行了 16 bit、18 bit 和 20 bit 系数量化位宽审核。每次量化后均重新计算三级级联频响，而不是只比较单个系数误差。审核结果显示，系数量化到 16 bit 时仍可满足通带和阻带指标；RTL 实现中采用 18 bit 系数，为系数量化误差预留额外裕量。该策略兼顾了指标可靠性与硬件资源开销：在设计阶段通过位宽扫描确定最低可行位宽，在 RTL 阶段采用略高位宽保证板级实现的鲁棒性。
 
 \subsection{RTL 固化抽头系数}
 \noindent 128 倍模式下各级 RTL 固化抽头系数如下，表中数值均为 18 bit Q1.17 有符号整数。

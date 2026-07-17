@@ -44,7 +44,8 @@
 - `matlab_model/coeff_fs44100_mode128_stage2_L2.csv`
 - `matlab_model/coeff_fs44100_mode128_stage3_L32.csv`
 - `matlab_model/design_meta_fs44100_mode128.mat`
-- `figures/response_fs44100_mode128.png`
+- `figures/response_fs44100_mode128.png`（0 至 200 kHz 全频段响应）
+- `figures/response_fs44100_mode128_passband.png`（0 至 20 kHz 通带响应）
 
 ### RTL 功能仿真
 
