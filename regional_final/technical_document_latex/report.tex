@@ -874,29 +874,6 @@ RTL testbench 输入 13 个 24 bit 有符号样本，包括满幅冲激、零样
 
 功耗由 Vivado \code{report\_power} 在布局布线后、未导入 SAIF/VCD 实测翻转率的条件下估算。上述数字只能作为电路规模阶段的功耗评估，不能替代电源仪表实测。
 
-\section{FPGA 板级验证与展示方案}
-
-\subsection{硬件平台与外设资源}
-工程目标 FPGA 为 Artix-7 系列，具体型号为 \code{XC7A35T-2FGG484C}。
-Vivado 工程使用 part \code{xc7a35tfgg484-2}。板级工程中已经包含如下外设方向：
-\begin{itemize}
-  \item DAC 输出：将插值后样本送入 8 bit DAC 数据口，用示波器观察模拟波形；
-  \item TFT 显示：将输入和输出波形压缩捕获到 480 像素宽显示区域，用于现场直观展示；
-  \item 按键扫描：用于切换采样率、插值倍率和测试模式；
-  \item 内部测试源：无需外部音频输入即可产生正弦测试信号进行演示；
-  \item DAC 方波自检：输出 0x00/0xFF 交替码，独立验证 DAC 和示波器链路。
-\end{itemize}
-
-\subsection{现场展示流程}
-\begin{enumerate}
-  \item 上电后先进入 DAC 方波自检模式，用示波器确认 DAC 输出链路正常；
-  \item 切换到内部测试源模式，选择 44.1 kHz 输入和 128 倍插值模式；
-  \item 在 TFT 上展示输入波形和插值输出波形的捕获结果；
-  \item 在示波器上观察 DAC 输出，说明插值后输出采样率为 5.6448 MHz；
-  \item 结合报告中的频响图、RTL 仿真输出数量和 Vivado 资源表，说明作品满足赛题指标。
-\end{enumerate}
-MATLAB 频响图、RTL 仿真日志和 Vivado 报告作为技术文档材料支撑，不依赖现场实时运行。
-
 \section{创新性与优化策略}
 
 \subsection{算法结构优化}
