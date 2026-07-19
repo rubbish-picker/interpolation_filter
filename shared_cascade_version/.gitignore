@@ -1,0 +1,24 @@
+# MATLAB and Python runtime state
+.matlab_prefs/
+__pycache__/
+*.py[cod]
+
+# Simulator build products
+sim/build/
+*.vvp
+*.vcd
+
+# Vivado caches and transient logs
+.cache/
+.Xil/
+*.jou
+vivado*.log
+usage_statistics_webtalk.*
+*.str
+*.pb
+*.wdb
+
+# Rebuildable implementation artifacts
+*.dcp
+*.bit
+

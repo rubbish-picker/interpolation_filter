@@ -1,0 +1,7 @@
+mode_id,fs_in_hz,interpolation_x,sample_count,file
+0,44100,4,24,expected_mode0.hex
+1,44100,8,48,expected_mode1.hex
+2,44100,128,768,expected_mode2.hex
+3,48000,4,24,expected_mode3.hex
+4,48000,8,48,expected_mode4.hex
+5,48000,128,768,expected_mode5.hex

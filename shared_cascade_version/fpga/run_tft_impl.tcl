@@ -1,0 +1,41 @@
+set_param general.maxThreads 1
+
+set script_file [string map {\\ /} [info script]]
+set origin_dir [file normalize [file dirname $script_file]]
+set version_dir [file normalize [file join $origin_dir ..]]
+set report_dir [file join $version_dir reports tft_top]
+file mkdir $report_dir
+
+read_verilog [list [file join $version_dir rtl shared_cascade_coeff_rom.v]]
+read_verilog [list [file join $version_dir rtl shared_cascade_interp_fir.v]]
+read_verilog [list [file join $origin_dir top_module_tft.v]]
+read_xdc [list [file join $origin_dir board_tft.xdc]]
+
+synth_design -top interpolation_filter_tft_top -part xc7a35tfgg484-2
+
+# The unchanged TFT scan driver holds coordinates for four clocks before RGB
+# capture, so its renderer remains a four-cycle path as in the prior version.
+set render_rgb_regs [get_cells -hierarchical -regexp {.*u_tft/pixel_rgb_latched_reg\[.*\]}]
+if {[llength $render_rgb_regs] > 0} {
+    set_multicycle_path -setup 4 -to $render_rgb_regs
+    set_multicycle_path -hold 3 -to $render_rgb_regs
+}
+
+opt_design -directive Explore
+place_design -directive ExtraNetDelay_high
+phys_opt_design -directive AggressiveExplore
+route_design -directive Explore
+
+report_utilization -file [file join $report_dir utilization.rpt]
+report_utilization -hierarchical -file [file join $report_dir utilization_hier.rpt]
+report_timing_summary -file [file join $report_dir timing.rpt]
+report_power -file [file join $report_dir power.rpt]
+report_route_status -file [file join $report_dir route_status.rpt]
+report_drc -file [file join $report_dir drc.rpt]
+write_checkpoint -force [file join $report_dir interpolation_filter_tft_top_routed.dcp]
+
+set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
+set_property BITSTREAM.CONFIG.CONFIGRATE 33 [current_design]
+write_bitstream -force [file join $origin_dir shared_cascade_tft_top.bit]
+puts "SHARED_CASCADE_TFT_BIT=[file join $origin_dir shared_cascade_tft_top.bit]"
+quit

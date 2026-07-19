@@ -1,0 +1,7 @@
+"ModeId","FsInHz","Ratio","InputsCompared","OutputsCompared","FunctionalCycles","BusyCyclesPerInput","AvailableCyclesPerInput","MarginCycles","ExactFixedReferenceMatch"
+"0","44100","4","6","24","803","131","1133","1002","True"
+"1","44100","8","6","48","1307","215","1133","918","True"
+"2","44100","128","6","768","6059","1007","1133","126","True"
+"3","48000","4","6","24","575","93","1041","948","True"
+"4","48000","8","6","48","1079","177","1041","864","True"
+"5","48000","128","6","768","5831","969","1041","72","True"
