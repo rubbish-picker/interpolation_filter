@@ -58,3 +58,6 @@ anotherversion/fpga/*_timing.rpt
 __pycache__/
 *.pyc
 _fpga_schematic.txt
+
+# Competition reports and generated deliverables stay local.
+/regional_final/
