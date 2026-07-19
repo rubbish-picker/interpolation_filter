@@ -1,6 +1,0 @@
-﻿interp_44k1_4x_fir  summary not found
-interp_44k1_8x_fir  summary not found
-interp_44k1_128x_fir  summary: inputs=13 outputs=1664
-interp_48k_4x_fir  summary not found
-interp_48k_8x_fir  summary not found
-interp_48k_128x_fir  summary not found

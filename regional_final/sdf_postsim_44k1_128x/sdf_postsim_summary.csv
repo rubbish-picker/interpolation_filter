@@ -1,2 +1,0 @@
-module,input_fs_hz,interpolation,output_fs_hz,device,vivado_version,simulator,clock_period_ns,input_samples,expected_outputs,actual_outputs,pass,compile_errors,compile_warnings,simulation_errors_or_fatals,sdf_3261_warnings,sdf_3262_warnings,total_modelsim_warnings,wns_ns,whs_ns,tns_ns,ths_ns
-interp_44k1_128x_fir,44100,128,5644800,xc7a35tfgg484-2,2017.4,ModelSim SE-64 10.4,40,13,1664,1664,1,0,0,0,8843,14067,22910,20.711,0.134,0.000,0.000
