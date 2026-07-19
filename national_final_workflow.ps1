@@ -1,0 +1,97 @@
+param(
+    [ValidateSet("help", "sim", "core-reports", "build", "board-reports", "detect", "program", "rebuild-program")]
+    [string]$Action = "help"
+)
+
+$ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "scripts\common.ps1")
+
+$versionDir = Join-Path $PSScriptRoot "shared_cascade_version"
+$fpgaDir = Join-Path $versionDir "fpga"
+$bit = Join-Path $fpgaDir "shared_cascade_tft_top.bit"
+
+function Show-Bitstream {
+    if (!(Test-Path -LiteralPath $bit)) {
+        throw "Bitstream not found: $bit"
+    }
+
+    $item = Get-Item -LiteralPath $bit
+    $hash = (Get-FileHash -LiteralPath $bit -Algorithm SHA256).Hash
+    Write-Host "Bitstream: $($item.FullName)" -ForegroundColor Green
+    Write-Host "Generated: $($item.LastWriteTime)"
+    Write-Host "SHA256: $hash"
+}
+
+function Wait-ForBoardPower {
+    Write-Host ""
+    Write-Host "POWER ON the board now and keep the JTAG cable connected." -ForegroundColor Yellow
+    Read-Host "Press Enter when the board is ready"
+}
+
+switch ($Action) {
+    "sim" {
+        $iverilog = Resolve-Executable -Name "iverilog.exe" -EnvironmentVariable "IVERILOG_EXE" -Candidates @(
+            "C:\iverilog\bin\iverilog.exe"
+        )
+        $vvp = Resolve-Executable -Name "vvp.exe" -EnvironmentVariable "VVP_EXE" -Candidates @(
+            "C:\iverilog\bin\vvp.exe"
+        )
+        $oldPath = $env:PATH
+        $env:PATH = "$(Split-Path -Parent $iverilog);$(Split-Path -Parent $vvp);$oldPath"
+        try {
+            & (Join-Path $versionDir "sim\run_regression.ps1")
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+        finally {
+            $env:PATH = $oldPath
+        }
+    }
+    "core-reports" {
+        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "run_core_synth.tcl")
+    }
+    "build" {
+        Write-Step "Build national-final shared-cascade TFT bitstream"
+        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "run_tft_impl.tcl")
+        Show-Bitstream
+    }
+    "board-reports" {
+        Write-Step "Implement national-final TFT/DAC top"
+        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "run_tft_impl.tcl")
+        Write-Step "Implement national-final external AD/DA top"
+        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "run_ad_da_impl.tcl")
+    }
+    "detect" {
+        Wait-ForBoardPower
+        Invoke-VivadoTcl -TclPath (Join-Path $PSScriptRoot "anotherversion\fpga\detect_jtag.tcl")
+    }
+    "program" {
+        Show-Bitstream
+        Wait-ForBoardPower
+        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "program_tft_bit.tcl")
+    }
+    "rebuild-program" {
+        Write-Step "Build national-final shared-cascade TFT bitstream"
+        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "run_tft_impl.tcl")
+        Show-Bitstream
+        Wait-ForBoardPower
+        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "program_tft_bit.tcl")
+    }
+    default {
+        Write-Host "National-final shared-cascade workflow"
+        Write-Host ""
+        Write-Host "  .\national_final_workflow.ps1 sim"
+        Write-Host "      Run the six-mode RTL regression."
+        Write-Host "  .\national_final_workflow.ps1 core-reports"
+        Write-Host "      Synthesize the shared FIR core and generate reports."
+        Write-Host "  .\national_final_workflow.ps1 build"
+        Write-Host "      Build the optimized TFT bitstream."
+        Write-Host "  .\national_final_workflow.ps1 board-reports"
+        Write-Host "      Implement both TFT and external AD/DA tops."
+        Write-Host "  .\national_final_workflow.ps1 detect"
+        Write-Host "      Wait for manual power-on, then detect JTAG."
+        Write-Host "  .\national_final_workflow.ps1 program"
+        Write-Host "      Wait for manual power-on, then program the existing bitstream."
+        Write-Host "  .\national_final_workflow.ps1 rebuild-program"
+        Write-Host "      Rebuild, wait for manual power-on, and program."
+    }
+}

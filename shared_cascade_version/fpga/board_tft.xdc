@@ -6,7 +6,9 @@ set_property CONFIG_VOLTAGE 3.3 [current_design]
 
 set_property PACKAGE_PIN Y18 [get_ports clk]
 set_property IOSTANDARD LVCMOS33 [get_ports clk]
-create_clock -period 20.000 -name clk [get_ports clk]
+## The fitted oscillator is 20 MHz. The top-level MMCM generates the 50 MHz
+## system clock used by the shared FIR and TFT core.
+create_clock -period 50.000 -name clk [get_ports clk]
 
 ## Reset key on FPGA core board, active low.
 set_property PACKAGE_PIN U22 [get_ports rst_n]

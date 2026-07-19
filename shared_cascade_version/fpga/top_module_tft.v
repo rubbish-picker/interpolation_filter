@@ -1,7 +1,127 @@
 `timescale 1ns/1ps
 
 //==============================================================================
-// Board demo top without external AD/DA.
+// Clock wrapper for the physical 20 MHz board oscillator. The shared FIR was
+// verified at 50 MHz, so an MMCM restores that working clock without changing
+// its arithmetic or six-mode scheduling.
+//==============================================================================
+module interpolation_filter_tft_top #(
+    parameter integer CLK_HZ         = 50_000_000,
+    parameter integer DATA_BITS      = 24,
+    parameter integer NCO_BITS       = 32,
+    parameter integer FIFO_ADDR_BITS = 8,
+    parameter integer FIFO_PREFILL   = 16,
+    parameter integer KEY_SCAN_DIV   = 12_500
+) (
+    input  wire                 clk,
+    input  wire                 rst_n,
+
+    output wire [7:0]           da_data,
+    output wire                 da_clk,
+
+    input  wire [3:0]           key_row,
+    output wire [3:0]           key_col,
+
+    output wire [15:0]          tft_data,
+    output wire                 tft_rd,
+    output wire                 tft_wr,
+    output wire                 tft_rs,
+    output wire                 tft_cs,
+    output wire                 tft_rst,
+
+    output wire                 tft_ct_scl,
+    inout  wire                 tft_ct_sda,
+    input  wire                 tft_ct_int,
+    output wire                 tft_ct_rst,
+
+    output wire                 beep,
+    output wire                 led
+);
+
+    wire mmcm_clkfb_raw;
+    wire mmcm_clkfb;
+    wire mmcm_clk50_raw;
+    wire clk50;
+    wire mmcm_locked;
+    reg [1:0] reset_release = 2'b00;
+
+    MMCME2_BASE #(
+        .BANDWIDTH("OPTIMIZED"),
+        .CLKFBOUT_MULT_F(50.000),
+        .CLKIN1_PERIOD(50.000),
+        .CLKOUT0_DIVIDE_F(20.000),
+        .DIVCLK_DIVIDE(1),
+        .STARTUP_WAIT("FALSE")
+    ) u_sys_mmcm (
+        .CLKIN1(clk),
+        .CLKFBIN(mmcm_clkfb),
+        .RST(!rst_n),
+        .PWRDWN(1'b0),
+        .CLKFBOUT(mmcm_clkfb_raw),
+        .CLKFBOUTB(),
+        .CLKOUT0(mmcm_clk50_raw),
+        .CLKOUT0B(),
+        .CLKOUT1(),
+        .CLKOUT1B(),
+        .CLKOUT2(),
+        .CLKOUT2B(),
+        .CLKOUT3(),
+        .CLKOUT3B(),
+        .CLKOUT4(),
+        .CLKOUT5(),
+        .CLKOUT6(),
+        .LOCKED(mmcm_locked)
+    );
+
+    BUFG u_mmcm_feedback_bufg (
+        .I(mmcm_clkfb_raw),
+        .O(mmcm_clkfb)
+    );
+
+    BUFG u_clk50_bufg (
+        .I(mmcm_clk50_raw),
+        .O(clk50)
+    );
+
+    always @(posedge clk50) begin
+        if (!rst_n || !mmcm_locked)
+            reset_release <= 2'b00;
+        else
+            reset_release <= {reset_release[0], 1'b1};
+    end
+
+    interpolation_filter_tft_core #(
+        .CLK_HZ(CLK_HZ),
+        .DATA_BITS(DATA_BITS),
+        .NCO_BITS(NCO_BITS),
+        .FIFO_ADDR_BITS(FIFO_ADDR_BITS),
+        .FIFO_PREFILL(FIFO_PREFILL),
+        .KEY_SCAN_DIV(KEY_SCAN_DIV)
+    ) u_core (
+        .clk(clk50),
+        .rst_n(reset_release[1]),
+        .da_data(da_data),
+        .da_clk(da_clk),
+        .key_row(key_row),
+        .key_col(key_col),
+        .tft_data(tft_data),
+        .tft_rd(tft_rd),
+        .tft_wr(tft_wr),
+        .tft_rs(tft_rs),
+        .tft_cs(tft_cs),
+        .tft_rst(tft_rst),
+        .tft_ct_scl(tft_ct_scl),
+        .tft_ct_sda(tft_ct_sda),
+        .tft_ct_int(tft_ct_int),
+        .tft_ct_rst(tft_ct_rst),
+        .beep(beep),
+        .led(led)
+    );
+
+endmodule
+
+//==============================================================================
+// Board demo core without external AD/DA.
 //
 // Flow:
 //   internal 100 Hz test source -> selected interpolation FIR -> waveform capture
@@ -12,7 +132,7 @@
 // interval into display points for a 480-pixel-wide waveform.
 //==============================================================================
 
-module interpolation_filter_tft_top #(
+module interpolation_filter_tft_core #(
     parameter integer CLK_HZ         = 50_000_000,
     parameter integer DATA_BITS      = 24,
     parameter integer NCO_BITS       = 32,

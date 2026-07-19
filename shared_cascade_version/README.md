@@ -64,6 +64,20 @@ Generated board images:
 - `fpga/shared_cascade_tft_top.bit`
 - `fpga/shared_cascade_ad_da_top.bit`
 
+The contest board supplies a physical 20 MHz clock. The TFT top constrains that
+input at 20 MHz and uses an MMCM to generate the verified 50 MHz FIR/TFT working
+clock, preserving the 48 kHz/128x throughput margin.
+
+The repository-root PowerShell entry point for this branch is:
+
+```powershell
+.\national_final_workflow.ps1 sim
+.\national_final_workflow.ps1 build
+.\national_final_workflow.ps1 program
+```
+
+`program` always stops for manual board power-on before opening the JTAG target.
+
 Program the volatile TFT/DAC image:
 
 ```powershell
