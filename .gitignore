@@ -55,6 +55,7 @@ anotherversion/fpga/board_vivado_project/
 anotherversion/fpga/smoke/
 anotherversion/fpga/*_utilization.rpt
 anotherversion/fpga/*_timing.rpt
+anotherversion/sim/
 __pycache__/
 *.pyc
 _fpga_schematic.txt

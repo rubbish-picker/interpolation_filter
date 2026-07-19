@@ -13,9 +13,18 @@ POSTSIM = ROOT / "postsim"
 RESULTS = ROOT / "results"
 RTL = ROOT / "rtl"
 
-MODELSIM_BIN = Path(r"D:\softwares\Modelsim_win64_SE_10.5_and_crack\software\win64")
-MODELSIM_LICENSE = Path(r"D:\softwares\Modelsim_win64_SE_10.5_and_crack\LICENSE.TXT")
-VIVADO_VERILOG = Path(r"D:\softwares\vivado_green\vivado\2018.3\data\verilog\src")
+MODELSIM_BIN = Path(os.environ.get(
+    "MODELSIM_BIN",
+    r"D:\softwares\Modelsim_win64_SE_10.5_and_crack\software\win64",
+))
+MODELSIM_LICENSE = Path(os.environ.get(
+    "MODELSIM_LICENSE",
+    r"D:\softwares\Modelsim_win64_SE_10.5_and_crack\LICENSE.TXT",
+))
+VIVADO_VERILOG = Path(os.environ.get(
+    "VIVADO_VERILOG",
+    r"D:\vivado\Vivado\2018.1\data\verilog\src",
+))
 
 CONFIGS = [
     {"fs": 44100, "tag": "44k1", "mode": 4},
