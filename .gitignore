@@ -13,6 +13,7 @@ xilinx_vip/
 **/modelsim_strict_*/
 **/msim_strict_libs/
 **/sim/xsim/
+**/build/
 
 *.log
 *.jou

@@ -10,7 +10,8 @@ module interpolation_filter_tft_top #(
     parameter integer NCO_BITS       = 32,
     parameter integer FIFO_ADDR_BITS = 8,
     parameter integer FIFO_PREFILL   = 16,
-    parameter integer KEY_SCAN_DIV   = 12_500
+    parameter integer KEY_SCAN_DIV   = 12_500,
+    parameter integer FREQUENCY_SWEEP_ENABLE = 0
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -84,7 +85,8 @@ module interpolation_filter_tft_top #(
         .NCO_BITS(NCO_BITS),
         .FIFO_ADDR_BITS(FIFO_ADDR_BITS),
         .FIFO_PREFILL(FIFO_PREFILL),
-        .KEY_SCAN_DIV(KEY_SCAN_DIV)
+        .KEY_SCAN_DIV(KEY_SCAN_DIV),
+        .FREQUENCY_SWEEP_ENABLE(FREQUENCY_SWEEP_ENABLE)
     ) u_core (
         .clk(clk50),
         .rst_n(reset_release[1]),
@@ -126,7 +128,8 @@ module interpolation_filter_tft_core #(
     parameter integer NCO_BITS       = 32,
     parameter integer FIFO_ADDR_BITS = 8,
     parameter integer FIFO_PREFILL   = 16,
-    parameter integer KEY_SCAN_DIV   = 12_500
+    parameter integer KEY_SCAN_DIV   = 12_500,
+    parameter integer FREQUENCY_SWEEP_ENABLE = 0
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -211,6 +214,8 @@ module interpolation_filter_tft_core #(
     reg       source_external_req;
     reg       source_external_active;
     reg       dac_test_req;
+    reg [3:0] sweep_index_req;
+    reg [3:0] sweep_index_active;
     reg [2:0] key_mode;
     reg [15:0] key_scan_cnt;
     reg [1:0] key_col_idx;
@@ -384,11 +389,60 @@ module interpolation_filter_tft_core #(
         end
     endfunction
 
+    function automatic [31:0] sweep_tone_inc_for_mode;
+        input [2:0] mode;
+        input [3:0] sweep_index;
+        begin
+            if (mode <= 3'd2) begin
+                case (sweep_index)
+                    4'd0:  sweep_tone_inc_for_mode = 32'd973915;
+                    4'd1:  sweep_tone_inc_for_mode = 32'd1947831;
+                    4'd2:  sweep_tone_inc_for_mode = 32'd4869577;
+                    4'd3:  sweep_tone_inc_for_mode = 32'd9739155;
+                    4'd4:  sweep_tone_inc_for_mode = 32'd19478310;
+                    4'd5:  sweep_tone_inc_for_mode = 32'd48695774;
+                    4'd6:  sweep_tone_inc_for_mode = 32'd97391549;
+                    4'd7:  sweep_tone_inc_for_mode = 32'd194783097;
+                    4'd8:  sweep_tone_inc_for_mode = 32'd486957743;
+                    4'd9:  sweep_tone_inc_for_mode = 32'd779132389;
+                    4'd10: sweep_tone_inc_for_mode = 32'd973915487;
+                    4'd11: sweep_tone_inc_for_mode = 32'd1168698584;
+                    4'd12: sweep_tone_inc_for_mode = 32'd1460873230;
+                    4'd13: sweep_tone_inc_for_mode = 32'd1753047876;
+                    4'd14: sweep_tone_inc_for_mode = 32'd1850439425;
+                    default: sweep_tone_inc_for_mode = 32'd1947830973;
+                endcase
+            end else begin
+                case (sweep_index)
+                    4'd0:  sweep_tone_inc_for_mode = 32'd894785;
+                    4'd1:  sweep_tone_inc_for_mode = 32'd1789570;
+                    4'd2:  sweep_tone_inc_for_mode = 32'd4473924;
+                    4'd3:  sweep_tone_inc_for_mode = 32'd8947849;
+                    4'd4:  sweep_tone_inc_for_mode = 32'd17895697;
+                    4'd5:  sweep_tone_inc_for_mode = 32'd44739243;
+                    4'd6:  sweep_tone_inc_for_mode = 32'd89478485;
+                    4'd7:  sweep_tone_inc_for_mode = 32'd178956971;
+                    4'd8:  sweep_tone_inc_for_mode = 32'd447392427;
+                    4'd9:  sweep_tone_inc_for_mode = 32'd715827883;
+                    4'd10: sweep_tone_inc_for_mode = 32'd894784853;
+                    4'd11: sweep_tone_inc_for_mode = 32'd1073741824;
+                    4'd12: sweep_tone_inc_for_mode = 32'd1342177280;
+                    4'd13: sweep_tone_inc_for_mode = 32'd1610612736;
+                    4'd14: sweep_tone_inc_for_mode = 32'd1700091221;
+                    default: sweep_tone_inc_for_mode = 32'd1789569707;
+                endcase
+            end
+        end
+    endfunction
+
     function automatic [31:0] tone_inc_for_mode;
         input [2:0] mode;
         input       external_mode;
+        input [3:0] sweep_index;
         begin
-            if (external_mode)
+            if (external_mode && FREQUENCY_SWEEP_ENABLE)
+                tone_inc_for_mode = sweep_tone_inc_for_mode(mode, sweep_index);
+            else if (external_mode)
                 tone_inc_for_mode = (mode <= 3'd2) ? TONE_INC_EXTERNAL_44K1 : TONE_INC_EXTERNAL_48K;
             else
                 tone_inc_for_mode = (mode <= 3'd2) ? TONE_INC_INTERNAL_44K1 : TONE_INC_INTERNAL_48K;
@@ -490,6 +544,20 @@ module interpolation_filter_tft_core #(
         input [3:0] key;
         begin
             dac_test_key = (key == 4'd13);
+        end
+    endfunction
+
+    function automatic sweep_previous_key;
+        input [3:0] key;
+        begin
+            sweep_previous_key = (key == 4'd2);
+        end
+    endfunction
+
+    function automatic sweep_next_key;
+        input [3:0] key;
+        begin
+            sweep_next_key = (key == 4'd6);
         end
     endfunction
 
@@ -1010,6 +1078,19 @@ module interpolation_filter_tft_core #(
         end
     endfunction
 
+    function automatic [7:0] sweep_index_char;
+        input [1:0] pos;
+        input [3:0] sweep_index;
+        begin
+            case (pos)
+                2'd0: sweep_index_char = "F";
+                2'd1: sweep_index_char = (sweep_index >= 4'd10) ? "1" : "0";
+                default: sweep_index_char = ((sweep_index >= 4'd10) ?
+                    (sweep_index - 4'd10) : sweep_index) + "0";
+            endcase
+        end
+    endfunction
+
     function automatic text_pixel1;
         input [8:0] x;
         input [8:0] y;
@@ -1078,6 +1159,40 @@ module interpolation_filter_tft_core #(
         end
     endfunction
 
+    function automatic sweep_index_pixel2;
+        input [8:0] x;
+        input [8:0] y;
+        input [8:0] x0;
+        input [8:0] y0;
+        input [3:0] sweep_index;
+        integer lx;
+        integer ly;
+        integer sx;
+        integer sy;
+        integer ci;
+        integer col;
+        integer row;
+        reg [7:0] ch;
+        reg [4:0] bits;
+        begin
+            sweep_index_pixel2 = 1'b0;
+            if ((x >= x0) && (y >= y0)) begin
+                lx = x - x0;
+                ly = y - y0;
+                sx = lx >> 1;
+                sy = ly >> 1;
+                ci = sx >> 3;
+                col = sx & 7;
+                row = sy;
+                if ((ci < 3) && (col < 5) && (row < 7)) begin
+                    ch = sweep_index_char(ci[1:0], sweep_index);
+                    bits = font_row(ch, row[2:0]);
+                    sweep_index_pixel2 = bits[4-col];
+                end
+            end
+        end
+    endfunction
+
     assign input_phase_next = {1'b0, input_phase} + {1'b0, input_nco_inc_for_mode(mode_sel_active)};
     assign output_phase_next = {1'b0, output_phase} + {1'b0, output_nco_inc_for_mode(mode_sel_active)};
     assign input_tick = input_phase_next[NCO_BITS];
@@ -1132,6 +1247,7 @@ module interpolation_filter_tft_core #(
             key_mode <= 3'd5;
             source_external_req <= DAC_OUTPUT_ON_BOOT;
             dac_test_req <= 1'b0;
+            sweep_index_req <= 4'd9;
             key_scan_cnt <= 16'd0;
             key_col_idx <= 2'd0;
             key_col <= 4'b1110;
@@ -1172,6 +1288,12 @@ module interpolation_filter_tft_core #(
                         end else if (dac_test_key(key_frame_final)) begin
                             dac_test_req <= !dac_test_req;
                             key_pressed_latched <= 1'b1;
+                        end else if (FREQUENCY_SWEEP_ENABLE && sweep_previous_key(key_frame_final)) begin
+                            sweep_index_req <= (sweep_index_req == 4'd0) ? 4'd15 : sweep_index_req - 4'd1;
+                            key_pressed_latched <= 1'b1;
+                        end else if (FREQUENCY_SWEEP_ENABLE && sweep_next_key(key_frame_final)) begin
+                            sweep_index_req <= (sweep_index_req == 4'd15) ? 4'd0 : sweep_index_req + 4'd1;
+                            key_pressed_latched <= 1'b1;
                         end
                     end
 
@@ -1190,10 +1312,14 @@ module interpolation_filter_tft_core #(
         if (!rst_n) begin
             mode_sel_active <= 3'd5;
             source_external_active <= DAC_OUTPUT_ON_BOOT;
+            sweep_index_active <= 4'd9;
             soft_rst <= 1'b1;
-        end else if ((key_mode != mode_sel_active) || (source_external_req != source_external_active)) begin
+        end else if ((key_mode != mode_sel_active) ||
+                     (source_external_req != source_external_active) ||
+                     (FREQUENCY_SWEEP_ENABLE && (sweep_index_req != sweep_index_active))) begin
             mode_sel_active <= sanitize_mode(key_mode);
             source_external_active <= source_external_req;
+            sweep_index_active <= FREQUENCY_SWEEP_ENABLE ? sweep_index_req : 4'd9;
             soft_rst <= 1'b1;
         end else begin
             soft_rst <= 1'b0;
@@ -1222,7 +1348,7 @@ module interpolation_filter_tft_core #(
 
             if (input_tick) begin
                 if (!pending_valid) begin
-                    tone_phase <= tone_phase + tone_inc_for_mode(mode_sel_active, source_external_active);
+                    tone_phase <= tone_phase + tone_inc_for_mode(mode_sel_active, source_external_active, sweep_index_active);
                     pending_sample <= sine_sample(tone_phase);
                     pending_valid <= 1'b1;
                 end
@@ -1401,6 +1527,8 @@ module interpolation_filter_tft_core #(
                 pixel_rgb = C_WHITE;
             if (text_pixel1(tft_x, tft_y, 9'd58, 9'd222, 3'd6, mode_sel_active, 1'b1))
                 pixel_rgb = C_WHITE;
+            if (FREQUENCY_SWEEP_ENABLE && sweep_index_pixel2(tft_x, tft_y, 9'd58, 9'd270, sweep_index_active))
+                pixel_rgb = C_YELLOW;
             if ((tft_x >= 9'd82) && (tft_x <= 9'd96) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
                 pixel_rgb = (dac_pulse_count != 24'd0) ? (dac_pulse_count[15] ? C_GREEN : C_CYAN) : C_RED;
             if ((tft_x >= 9'd130) && (tft_x <= 9'd258) && (tft_y >= 9'd238) && (tft_y <= 9'd247))

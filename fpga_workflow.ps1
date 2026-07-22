@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("help", "sim", "core-reports", "postsim", "board-reports", "build", "detect", "program", "rebuild-program", "all")]
+    [ValidateSet("help", "sim", "core-reports", "postsim", "board-reports", "build", "detect", "program", "rebuild-program", "sweep-build", "sweep-program", "sweep-rebuild-program", "all")]
     [string]$Action = "help",
     [switch]$GenerateNetlists,
     [switch]$Program
@@ -17,6 +17,9 @@ switch ($Action) {
     "detect" { & (Join-Path $scripts "06_detect_jtag.ps1") }
     "program" { & (Join-Path $scripts "07_program_tft_sram.ps1") }
     "rebuild-program" { & (Join-Path $scripts "08_rebuild_and_program.ps1") }
+    "sweep-build" { & (Join-Path $scripts "09_build_frequency_sweep.ps1") }
+    "sweep-program" { & (Join-Path $scripts "10_program_frequency_sweep.ps1") }
+    "sweep-rebuild-program" { & (Join-Path $scripts "11_rebuild_and_program_frequency_sweep.ps1") }
     "all" { & (Join-Path $scripts "run_all.ps1") -Program:$Program }
     default {
         Write-Host "FPGA workflow for the current main branch"
@@ -39,6 +42,12 @@ switch ($Action) {
         Write-Host "      Program the existing bitstream without rebuilding it."
         Write-Host "  .\fpga_workflow.ps1 rebuild-program"
         Write-Host "      Rebuild from current source, then wait for power-on and program."
+        Write-Host "  .\fpga_workflow.ps1 sweep-build"
+        Write-Host "      Build the separate frequency-response sweep bitstream."
+        Write-Host "  .\fpga_workflow.ps1 sweep-program"
+        Write-Host "      Program the existing frequency-response sweep bitstream."
+        Write-Host "  .\fpga_workflow.ps1 sweep-rebuild-program"
+        Write-Host "      Rebuild and then program the frequency-response sweep bitstream."
         Write-Host "  .\fpga_workflow.ps1 all"
         Write-Host "      Run all offline verification/report/build steps; do not program."
         Write-Host "  .\fpga_workflow.ps1 all -Program"

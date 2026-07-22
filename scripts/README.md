@@ -58,6 +58,25 @@
 这个流程不会运行综合、布局或布线，只会显示现有位流的生成时间和 SHA256，
 随后等待手动上电并烧录。如果位流不存在，脚本会直接报错，不会自行生成。
 
+## 实测频率响应扫频位流
+
+扫频测量使用独立位流，不会覆盖正式的 `interpolation_filter_tft_top.bit`：
+
+```powershell
+# 构建并烧录扫频位流
+.\fpga_workflow.ps1 sweep-rebuild-program
+
+# 只构建
+.\fpga_workflow.ps1 sweep-build
+
+# 直接烧录已有扫频位流
+.\fpga_workflow.ps1 sweep-program
+```
+
+扫频位流中，SW9 选择上一个频点、SW10 选择下一个频点，TFT 显示
+`F00`～`F15`。完整频点表和示波器操作见
+`reference\实测频率响应操作说明.md`。
+
 ## 各分项脚本用途
 
 | 脚本 | 用途 | 是否访问板子 |
@@ -71,6 +90,9 @@
 | `06_detect_jtag.ps1` | 等待手动上电后检测 JTAG 链和 FPGA 器件 | 是 |
 | `07_program_tft_sram.ps1` | 不重新构建，直接把现有主程序位流烧入 FPGA SRAM | 是 |
 | `08_rebuild_and_program.ps1` | 代码修改后的一键构建并烧录；构建结束后仍会停下来等待上电 | 仅最后一步 |
+| `09_build_frequency_sweep.ps1` | 构建独立的实测频率响应扫频位流 | 否 |
+| `10_program_frequency_sweep.ps1` | 烧录已有的扫频位流到 FPGA SRAM | 是 |
+| `11_rebuild_and_program_frequency_sweep.ps1` | 一键构建并烧录扫频位流 | 仅最后一步 |
 | `run_all.ps1` | 执行全部离线仿真、报告和位流构建；默认不烧录，加 `-Program` 才烧录 | 默认否 |
 
 ## 统一入口
@@ -87,6 +109,9 @@
 .\fpga_workflow.ps1 detect
 .\fpga_workflow.ps1 program
 .\fpga_workflow.ps1 rebuild-program
+.\fpga_workflow.ps1 sweep-build
+.\fpga_workflow.ps1 sweep-program
+.\fpga_workflow.ps1 sweep-rebuild-program
 .\fpga_workflow.ps1 all
 ```
 
@@ -95,6 +120,9 @@
 - `build`：只根据当前代码生成新位流，不访问板子。
 - `program`：只烧录已有位流，不重新构建。
 - `rebuild-program`：根据当前代码生成新位流，然后等待上电并烧录。
+- `sweep-build`：生成独立的扫频测量位流，不覆盖正式位流。
+- `sweep-program`：直接烧录已有扫频测量位流。
+- `sweep-rebuild-program`：生成扫频位流，然后等待上电并烧录。
 - `all`：完整离线验证并生成位流，默认不访问板子。
 - `all -Program`：完整离线流程结束后等待上电并烧录。
 
@@ -104,6 +132,7 @@
 - 六核资源与时序报告：`anotherversion\postsim\`
 - 板级和 TFT 报告：`anotherversion\fpga\`
 - 主程序位流：`anotherversion\fpga\interpolation_filter_tft_top.bit`
+- 扫频测量位流：`anotherversion\fpga\interpolation_filter_tft_frequency_sweep.bit`
 - 实现后仿真汇总：`anotherversion\postsim\postsim_regression_summary.csv`
 
 生成的日志、报告、网表、SDF 和位流均已由 `.gitignore` 排除，不会污染提交。
