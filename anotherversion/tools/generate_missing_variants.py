@@ -112,7 +112,8 @@ def module_text(cfg, stages):
 //   stage1: 2x linear-phase/polyphase FIR
 //   stage2: 2x linear-phase/polyphase FIR
 //   stage3: {s3_comment}
-// Single sequential MAC reused across all phases/stages.
+// Each stage uses a sequential MAC reused across its taps/phases.
+// Cross-stage multiplier sharing is not implemented in this generator.
 // Auto-generated from MATLAB coefficient exports.
 //==============================================================================
 

@@ -6,7 +6,8 @@
 //   stage1: 2x linear-phase FIR (85 taps)
 //   stage2: 2x linear-phase FIR (17 taps)
 //   stage3: 32x linear-phase FIR (163 taps, 32 polyphases)
-// Single sequential MAC reused across all phases/stages.
+// Each stage uses a sequential MAC reused across its taps/phases.
+// The three stages are separate datapaths; synthesis currently uses 3 DSP48s.
 //==============================================================================
 
 module interp_44k1_128x_fir #(
