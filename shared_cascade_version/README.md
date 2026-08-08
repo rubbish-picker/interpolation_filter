@@ -27,6 +27,10 @@ prefixes.
 - `rtl/shared_cascade_interp_fir.v`: four-stage prefix-shared RTL core.
 - `rtl/shared_cascade_coeff_rom.v`: generated 334 x 18-bit coefficient ROM.
 - `sim/run_regression.ps1`: six-mode exact fixed-point and throughput tests.
+- `rtl/frequency_sweep_rom.v`: 64-point logarithmic sweep table and dwell schedule.
+- `rtl/ifir_dual_udp_packetizer.v`: independent 24-bit input/output protocol-v2 packetizer.
+- `rtl/rgmii_tx.v`: 1 Gbit/s RTL8211EG RGMII transmit boundary.
+- `ethernet/dashboard.py`: six-mode input/output waveform, FFT, gain, and phase dashboard.
 - `fpga/top_module_tft.v`: retained TFT/DAC board wrapper.
 - `fpga/top_module.v`: retained external AD/DA board wrapper.
 - `reports/resource_comparison.md`: measured comparison with `latest_version`.
@@ -74,9 +78,20 @@ The repository-root PowerShell entry point for this branch is:
 .\national_final_workflow.ps1 sim
 .\national_final_workflow.ps1 build
 .\national_final_workflow.ps1 program
+.\national_final_workflow.ps1 dashboard
 ```
 
 `program` always stops for manual board power-on before opening the JTAG target.
+
+The automatic 64-point Ethernet sweep is a separate bitstream. It traverses
+all six modes, streams 24-bit FIR input and output, and holds AD9708 at midpoint:
+
+```powershell
+.\national_final_workflow.ps1 sweep-build
+.\national_final_workflow.ps1 sweep-program
+```
+
+See `ethernet/README.md` for cabling, UDP, dashboard, and sweep operation.
 
 Program the volatile TFT/DAC image:
 

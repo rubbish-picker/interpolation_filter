@@ -58,8 +58,18 @@ function Invoke-Checked {
 
     Push-Location $WorkingDirectory
     try {
-        & $FilePath @Arguments
-        $exitCode = $LASTEXITCODE
+        $previousErrorActionPreference = $ErrorActionPreference
+        try {
+            # Native tools such as Vivado may write non-fatal diagnostics to
+            # stderr even when they complete successfully. Their exit code is
+            # the authoritative result.
+            $ErrorActionPreference = "Continue"
+            & $FilePath @Arguments
+            $exitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousErrorActionPreference
+        }
     }
     finally {
         Pop-Location

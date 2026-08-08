@@ -5,8 +5,12 @@ __pycache__/
 
 # Simulator build products
 sim/build/
+sim/ethernet/
 *.vvp
 *.vcd
+
+# Local Ethernet dashboard logs
+ethernet/logs/
 
 # Vivado caches and transient logs
 .cache/

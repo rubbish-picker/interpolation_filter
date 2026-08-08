@@ -11,13 +11,19 @@ module interpolation_filter_tft_top #(
     parameter integer NCO_BITS       = 32,
     parameter integer FIFO_ADDR_BITS = 8,
     parameter integer FIFO_PREFILL   = 16,
-    parameter integer KEY_SCAN_DIV   = 12_500
+    parameter integer KEY_SCAN_DIV   = 12_500,
+    parameter integer FREQUENCY_SWEEP_ENABLE = 0
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
 
     output wire [7:0]           da_data,
     output wire                 da_clk,
+
+    output wire                 phy_reset_n,
+    output wire                 rgmii_txc,
+    output wire                 rgmii_tx_ctl,
+    output wire [3:0]           rgmii_txd,
 
     input  wire [3:0]           key_row,
     output wire [3:0]           key_col,
@@ -41,15 +47,25 @@ module interpolation_filter_tft_top #(
     wire mmcm_clkfb_raw;
     wire mmcm_clkfb;
     wire mmcm_clk50_raw;
+    wire mmcm_clk125_raw;
+    wire mmcm_clk125_shifted_raw;
     wire clk50;
+    wire clk125;
+    wire clk125_shifted;
     wire mmcm_locked;
     reg [1:0] reset_release = 2'b00;
+    reg [1:0] reset_release_125 = 2'b00;
+    reg [19:0] phy_reset_counter = 20'd0;
 
     MMCME2_BASE #(
         .BANDWIDTH("OPTIMIZED"),
         .CLKFBOUT_MULT_F(50.000),
         .CLKIN1_PERIOD(50.000),
         .CLKOUT0_DIVIDE_F(20.000),
+        .CLKOUT1_DIVIDE(8),
+        .CLKOUT1_PHASE(0.000),
+        .CLKOUT2_DIVIDE(8),
+        .CLKOUT2_PHASE(90.000),
         .DIVCLK_DIVIDE(1),
         .STARTUP_WAIT("FALSE")
     ) u_sys_mmcm (
@@ -61,9 +77,9 @@ module interpolation_filter_tft_top #(
         .CLKFBOUTB(),
         .CLKOUT0(mmcm_clk50_raw),
         .CLKOUT0B(),
-        .CLKOUT1(),
+        .CLKOUT1(mmcm_clk125_raw),
         .CLKOUT1B(),
-        .CLKOUT2(),
+        .CLKOUT2(mmcm_clk125_shifted_raw),
         .CLKOUT2B(),
         .CLKOUT3(),
         .CLKOUT3B(),
@@ -83,6 +99,16 @@ module interpolation_filter_tft_top #(
         .O(clk50)
     );
 
+    BUFG u_clk125_bufg (
+        .I(mmcm_clk125_raw),
+        .O(clk125)
+    );
+
+    BUFG u_clk125_shifted_bufg (
+        .I(mmcm_clk125_shifted_raw),
+        .O(clk125_shifted)
+    );
+
     always @(posedge clk50) begin
         if (!rst_n || !mmcm_locked)
             reset_release <= 2'b00;
@@ -90,13 +116,46 @@ module interpolation_filter_tft_top #(
             reset_release <= {reset_release[0], 1'b1};
     end
 
+    always @(posedge clk125) begin
+        if (!rst_n || !mmcm_locked)
+            reset_release_125 <= 2'b00;
+        else
+            reset_release_125 <= {reset_release_125[0], 1'b1};
+    end
+
+    always @(posedge clk50) begin
+        if (!reset_release[1])
+            phy_reset_counter <= 20'd0;
+        else if (phy_reset_counter != 20'd500_000)
+            phy_reset_counter <= phy_reset_counter + 20'd1;
+    end
+
+    assign phy_reset_n = (phy_reset_counter == 20'd500_000);
+
+    wire signed [DATA_BITS-1:0] telemetry_input_sample;
+    wire                        telemetry_input_sample_valid;
+    wire [63:0]                 telemetry_input_timestamp;
+    wire [31:0]                 telemetry_input_rate_hz;
+    wire signed [DATA_BITS-1:0] telemetry_output_sample;
+    wire                        telemetry_output_sample_valid;
+    wire [63:0]                 telemetry_output_timestamp;
+    wire [2:0]                  telemetry_mode;
+    wire [7:0]                  telemetry_flags;
+    wire [31:0]                 telemetry_tone_hz;
+    wire [31:0]                 telemetry_output_rate_hz;
+    wire [7:0]                  telemetry_sweep_point;
+    wire [7:0]                  telemetry_gmii_txd;
+    wire                        telemetry_gmii_tx_en;
+    wire [31:0]                 telemetry_dropped_samples;
+
     interpolation_filter_tft_core #(
         .CLK_HZ(CLK_HZ),
         .DATA_BITS(DATA_BITS),
         .NCO_BITS(NCO_BITS),
         .FIFO_ADDR_BITS(FIFO_ADDR_BITS),
         .FIFO_PREFILL(FIFO_PREFILL),
-        .KEY_SCAN_DIV(KEY_SCAN_DIV)
+        .KEY_SCAN_DIV(KEY_SCAN_DIV),
+        .FREQUENCY_SWEEP_ENABLE(FREQUENCY_SWEEP_ENABLE)
     ) u_core (
         .clk(clk50),
         .rst_n(reset_release[1]),
@@ -115,7 +174,52 @@ module interpolation_filter_tft_top #(
         .tft_ct_int(tft_ct_int),
         .tft_ct_rst(tft_ct_rst),
         .beep(beep),
-        .led(led)
+        .led(led),
+        .telemetry_input_sample(telemetry_input_sample),
+        .telemetry_input_sample_valid(telemetry_input_sample_valid),
+        .telemetry_input_timestamp(telemetry_input_timestamp),
+        .telemetry_input_rate_hz(telemetry_input_rate_hz),
+        .telemetry_output_sample(telemetry_output_sample),
+        .telemetry_output_sample_valid(telemetry_output_sample_valid),
+        .telemetry_output_timestamp(telemetry_output_timestamp),
+        .telemetry_mode(telemetry_mode),
+        .telemetry_flags(telemetry_flags),
+        .telemetry_tone_hz(telemetry_tone_hz),
+        .telemetry_output_rate_hz(telemetry_output_rate_hz),
+        .telemetry_sweep_point(telemetry_sweep_point)
+    );
+
+    ifir_dual_udp_packetizer u_udp_packetizer (
+        .capture_clk(clk50),
+        .tx_clk(clk125),
+        .capture_rst_n(reset_release[1]),
+        .tx_rst_n(reset_release_125[1]),
+        .input_sample_data(telemetry_input_sample),
+        .input_sample_valid(telemetry_input_sample_valid),
+        .input_sample_timestamp(telemetry_input_timestamp),
+        .input_rate_hz(telemetry_input_rate_hz),
+        .output_sample_data(telemetry_output_sample),
+        .output_sample_valid(telemetry_output_sample_valid),
+        .output_sample_timestamp(telemetry_output_timestamp),
+        .output_rate_hz(telemetry_output_rate_hz),
+        .mode_sel(telemetry_mode),
+        .status_flags(telemetry_flags),
+        .tone_hz(telemetry_tone_hz),
+        .sweep_point_index(telemetry_sweep_point),
+        .gmii_txd(telemetry_gmii_txd),
+        .gmii_tx_en(telemetry_gmii_tx_en),
+        .dropped_samples(telemetry_dropped_samples)
+    );
+
+    rgmii_tx u_rgmii_tx (
+        .clk125(clk125),
+        .clk125_shifted(clk125_shifted),
+        .rst(!reset_release_125[1]),
+        .gmii_data(telemetry_gmii_txd),
+        .gmii_tx_en(telemetry_gmii_tx_en),
+        .rgmii_txc(rgmii_txc),
+        .rgmii_tx_ctl(rgmii_tx_ctl),
+        .rgmii_txd(rgmii_txd)
     );
 
 endmodule
@@ -138,7 +242,8 @@ module interpolation_filter_tft_core #(
     parameter integer NCO_BITS       = 32,
     parameter integer FIFO_ADDR_BITS = 8,
     parameter integer FIFO_PREFILL   = 16,
-    parameter integer KEY_SCAN_DIV   = 12_500
+    parameter integer KEY_SCAN_DIV   = 12_500,
+    parameter integer FREQUENCY_SWEEP_ENABLE = 0
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -162,7 +267,20 @@ module interpolation_filter_tft_core #(
     output wire                 tft_ct_rst,
 
     output wire                 beep,
-    output reg                  led
+    output reg                  led,
+
+    output wire signed [DATA_BITS-1:0] telemetry_input_sample,
+    output wire                        telemetry_input_sample_valid,
+    output wire [63:0]                 telemetry_input_timestamp,
+    output wire [31:0]                 telemetry_input_rate_hz,
+    output wire signed [DATA_BITS-1:0] telemetry_output_sample,
+    output wire                        telemetry_output_sample_valid,
+    output wire [63:0]                 telemetry_output_timestamp,
+    output wire [2:0]                  telemetry_mode,
+    output wire [7:0]                  telemetry_flags,
+    output wire [31:0]                 telemetry_tone_hz,
+    output wire [31:0]                 telemetry_output_rate_hz,
+    output wire [7:0]                  telemetry_sweep_point
 );
 
     localparam integer FIFO_DEPTH   = (1 << FIFO_ADDR_BITS);
@@ -183,6 +301,23 @@ module interpolation_filter_tft_core #(
         ((384000 * NCO_SCALE) + (CLK_HZ / 2)) / CLK_HZ;
     localparam [NCO_BITS-1:0] NCO_OUT_48K_128X =
         ((6144000 * NCO_SCALE) + (CLK_HZ / 2)) / CLK_HZ;
+    localparam [63:0] TIME_FP_SCALE = 64'd4_294_967_296;
+    localparam [63:0] TIME_STEP_IN_44K1 =
+        ((CLK_HZ * TIME_FP_SCALE) + 22_050) / 44_100;
+    localparam [63:0] TIME_STEP_IN_48K =
+        ((CLK_HZ * TIME_FP_SCALE) + 24_000) / 48_000;
+    localparam [63:0] TIME_STEP_OUT_44K1_4X =
+        ((CLK_HZ * TIME_FP_SCALE) + 88_200) / 176_400;
+    localparam [63:0] TIME_STEP_OUT_44K1_8X =
+        ((CLK_HZ * TIME_FP_SCALE) + 176_400) / 352_800;
+    localparam [63:0] TIME_STEP_OUT_44K1_128X =
+        ((CLK_HZ * TIME_FP_SCALE) + 2_822_400) / 5_644_800;
+    localparam [63:0] TIME_STEP_OUT_48K_4X =
+        ((CLK_HZ * TIME_FP_SCALE) + 96_000) / 192_000;
+    localparam [63:0] TIME_STEP_OUT_48K_8X =
+        ((CLK_HZ * TIME_FP_SCALE) + 192_000) / 384_000;
+    localparam [63:0] TIME_STEP_OUT_48K_128X =
+        ((CLK_HZ * TIME_FP_SCALE) + 3_072_000) / 6_144_000;
 
     localparam integer INTERNAL_TEST_TONE_HZ = 100;
     localparam integer EXTERNAL_TEST_TONE_HZ = 8000;
@@ -223,6 +358,11 @@ module interpolation_filter_tft_core #(
     reg       source_external_req;
     reg       source_external_active;
     reg       dac_test_req;
+    reg [5:0] sweep_index_req;
+    reg [5:0] sweep_index_active;
+    reg [7:0] sweep_dwell_packet_count;
+    reg [7:0] sweep_packet_sample_count;
+    reg       sweep_advance_pending;
     reg [2:0] key_mode;
     reg [15:0] key_scan_cnt;
     reg [1:0] key_col_idx;
@@ -242,6 +382,11 @@ module interpolation_filter_tft_core #(
     wire               output_tick;
 
     reg [31:0] tone_phase;
+    reg [1:0] telemetry_decim_phase;
+    reg [63:0] telemetry_time_counter;
+    reg [95:0] telemetry_input_time_fp;
+    reg [95:0] telemetry_output_time_fp;
+    reg        telemetry_epoch_valid;
     reg signed [DATA_BITS-1:0] pending_sample;
     reg                        pending_valid;
     reg signed [DATA_BITS-1:0] fir_din;
@@ -273,9 +418,9 @@ module interpolation_filter_tft_core #(
     wire fifo_read = source_external_active && !dac_test_output_active && output_tick && output_started && !fifo_empty;
     wire fifo_write = source_external_active && !dac_test_output_active && fir_dout_valid && (!fifo_full || fifo_read);
 
-    reg [8:0] input_wave_y [0:TFT_W-1];
-    reg [8:0] output_min_y [0:TFT_W-1];
-    reg [8:0] output_max_y [0:TFT_W-1];
+    (* ram_style = "block" *)
+    reg [26:0] waveform_memory [0:511];
+    reg [26:0] waveform_read_data;
     reg [8:0] capture_x;
     reg [8:0] out_curr_min_y;
     reg [8:0] out_curr_max_y;
@@ -294,6 +439,9 @@ module interpolation_filter_tft_core #(
     wire [8:0] fir_dout_y;
     wire [9:0] wave_read_sum;
     wire [8:0] wave_read_x;
+    wire [8:0] wave_input_y = waveform_read_data[26:18];
+    wire [8:0] wave_output_min_y = waveform_read_data[17:9];
+    wire [8:0] wave_output_max_y = waveform_read_data[8:0];
     reg  [15:0] pixel_rgb;
 
     integer i;
@@ -312,6 +460,9 @@ module interpolation_filter_tft_core #(
     assign wave_read_sum = {1'b0, tft_x} + {1'b0, capture_x};
     assign wave_read_x = (wave_read_sum >= 10'd480) ?
         (wave_read_sum - 10'd480) : wave_read_sum[8:0];
+
+    always @(posedge clk)
+        waveform_read_data <= waveform_memory[wave_read_x];
 
     function automatic [2:0] sanitize_mode;
         input [2:0] raw_mode;
@@ -362,6 +513,91 @@ module interpolation_filter_tft_core #(
             endcase
         end
     endfunction
+
+    function automatic [31:0] output_rate_for_mode;
+        input [2:0] mode;
+        begin
+            case (mode)
+                3'd0: output_rate_for_mode = 32'd176_400;
+                3'd1: output_rate_for_mode = 32'd352_800;
+                3'd2: output_rate_for_mode = 32'd5_644_800;
+                3'd3: output_rate_for_mode = 32'd192_000;
+                3'd4: output_rate_for_mode = 32'd384_000;
+                default: output_rate_for_mode = 32'd6_144_000;
+            endcase
+        end
+    endfunction
+
+    function automatic [31:0] input_rate_for_mode;
+        input [2:0] mode;
+        begin
+            input_rate_for_mode = (mode <= 3'd2) ? 32'd44_100 : 32'd48_000;
+        end
+    endfunction
+
+    function automatic [63:0] input_time_step_for_mode;
+        input [2:0] mode;
+        begin
+            input_time_step_for_mode =
+                (mode <= 3'd2) ? TIME_STEP_IN_44K1 : TIME_STEP_IN_48K;
+        end
+    endfunction
+
+    function automatic [63:0] output_time_step_for_mode;
+        input [2:0] mode;
+        begin
+            case (mode)
+                3'd0: output_time_step_for_mode = TIME_STEP_OUT_44K1_4X;
+                3'd1: output_time_step_for_mode = TIME_STEP_OUT_44K1_8X;
+                3'd2: output_time_step_for_mode = TIME_STEP_OUT_44K1_128X;
+                3'd3: output_time_step_for_mode = TIME_STEP_OUT_48K_4X;
+                3'd4: output_time_step_for_mode = TIME_STEP_OUT_48K_8X;
+                default: output_time_step_for_mode = TIME_STEP_OUT_48K_128X;
+            endcase
+        end
+    endfunction
+
+    wire [31:0] sweep_frequency;
+    wire [31:0] sweep_phase_increment;
+    wire [7:0] sweep_dwell_packets;
+
+    frequency_sweep_rom u_frequency_sweep_rom (
+        .point_index(sweep_index_active),
+        .rate_is_48k(mode_sel_active >= 3'd3),
+        .frequency_hz(sweep_frequency),
+        .phase_increment(sweep_phase_increment),
+        .dwell_packets(sweep_dwell_packets)
+    );
+
+    assign telemetry_input_sample = fir_din;
+    assign telemetry_input_sample_valid = fir_din_valid;
+    assign telemetry_input_timestamp = telemetry_epoch_valid ?
+        telemetry_input_time_fp[95:32] : telemetry_time_counter;
+    assign telemetry_input_rate_hz = input_rate_for_mode(mode_sel_active);
+    assign telemetry_output_sample = fir_dout;
+    assign telemetry_output_sample_valid = fir_dout_valid &&
+        (((mode_sel_active != 3'd2) && (mode_sel_active != 3'd5)) ||
+         (telemetry_decim_phase == 2'd0));
+    assign telemetry_output_timestamp = telemetry_epoch_valid ?
+        telemetry_output_time_fp[95:32] : telemetry_time_counter;
+    assign telemetry_mode = mode_sel_active;
+    assign telemetry_flags = {
+        3'd0,
+        (FREQUENCY_SWEEP_ENABLE != 0),
+        ratio_pass_latched,
+        fifo_underflow,
+        fifo_overflow,
+        source_external_active
+    };
+    assign telemetry_tone_hz = source_external_active ?
+        (FREQUENCY_SWEEP_ENABLE ? sweep_frequency : 32'd8_000) :
+        32'd100;
+    assign telemetry_output_rate_hz =
+        ((mode_sel_active == 3'd2) || (mode_sel_active == 3'd5)) ?
+        (output_rate_for_mode(mode_sel_active) >> 2) :
+        output_rate_for_mode(mode_sel_active);
+    assign telemetry_sweep_point =
+        FREQUENCY_SWEEP_ENABLE ? {2'd0, sweep_index_active} : 8'hFF;
 
     function automatic input_draw_col;
         input [8:0] x;
@@ -447,6 +683,20 @@ module interpolation_filter_tft_core #(
         input [3:0] key;
         begin
             dac_test_key = (key == 4'd13);
+        end
+    endfunction
+
+    function automatic sweep_previous_key;
+        input [3:0] key;
+        begin
+            sweep_previous_key = (key == 4'd2);
+        end
+    endfunction
+
+    function automatic sweep_next_key;
+        input [3:0] key;
+        begin
+            sweep_next_key = (key == 4'd6);
         end
     endfunction
 
@@ -1035,6 +1285,52 @@ module interpolation_filter_tft_core #(
         end
     endfunction
 
+    function automatic [7:0] sweep_index_char;
+        input [1:0] pos;
+        input [5:0] sweep_index;
+        begin
+            case (pos)
+                2'd0: sweep_index_char = "F";
+                2'd1: sweep_index_char = (sweep_index / 10) + "0";
+                default: sweep_index_char = (sweep_index % 10) + "0";
+            endcase
+        end
+    endfunction
+
+    function automatic sweep_index_pixel2;
+        input [8:0] x;
+        input [8:0] y;
+        input [8:0] x0;
+        input [8:0] y0;
+        input [5:0] sweep_index;
+        integer lx;
+        integer ly;
+        integer sx;
+        integer sy;
+        integer ci;
+        integer col;
+        integer row;
+        reg [7:0] ch;
+        reg [4:0] bits;
+        begin
+            sweep_index_pixel2 = 1'b0;
+            if ((x >= x0) && (y >= y0)) begin
+                lx = x - x0;
+                ly = y - y0;
+                sx = lx >> 1;
+                sy = ly >> 1;
+                ci = sx >> 3;
+                col = sx & 7;
+                row = sy;
+                if ((ci < 3) && (col < 5) && (row < 7)) begin
+                    ch = sweep_index_char(ci[1:0], sweep_index);
+                    bits = font_row(ch, row[2:0]);
+                    sweep_index_pixel2 = bits[4-col];
+                end
+            end
+        end
+    endfunction
+
     assign input_phase_next = {1'b0, input_phase} + {1'b0, input_nco_inc_for_mode(mode_sel_active)};
     assign output_phase_next = {1'b0, output_phase} + {1'b0, output_nco_inc_for_mode(mode_sel_active)};
     assign input_tick = input_phase_next[NCO_BITS];
@@ -1065,6 +1361,7 @@ module interpolation_filter_tft_core #(
             key_mode <= 3'd5;
             source_external_req <= DAC_OUTPUT_ON_BOOT;
             dac_test_req <= 1'b0;
+            sweep_index_req <= 6'd0;
             key_scan_cnt <= 16'd0;
             key_col_idx <= 2'd0;
             key_col <= 4'b1110;
@@ -1105,6 +1402,14 @@ module interpolation_filter_tft_core #(
                         end else if (dac_test_key(key_frame_final)) begin
                             dac_test_req <= !dac_test_req;
                             key_pressed_latched <= 1'b1;
+                        end else if (FREQUENCY_SWEEP_ENABLE && sweep_previous_key(key_frame_final)) begin
+                            sweep_index_req <= (sweep_index_req == 6'd0) ?
+                                6'd63 : sweep_index_req - 6'd1;
+                            key_pressed_latched <= 1'b1;
+                        end else if (FREQUENCY_SWEEP_ENABLE && sweep_next_key(key_frame_final)) begin
+                            sweep_index_req <= (sweep_index_req == 6'd63) ?
+                                6'd0 : sweep_index_req + 6'd1;
+                            key_pressed_latched <= 1'b1;
                         end
                     end
 
@@ -1121,15 +1426,55 @@ module interpolation_filter_tft_core #(
 
     always @(posedge clk) begin
         if (!rst_n) begin
-            mode_sel_active <= 3'd5;
-            source_external_active <= DAC_OUTPUT_ON_BOOT;
+            mode_sel_active <= FREQUENCY_SWEEP_ENABLE ? 3'd0 : 3'd5;
+            source_external_active <= FREQUENCY_SWEEP_ENABLE ?
+                1'b1 : DAC_OUTPUT_ON_BOOT;
+            sweep_index_active <= 6'd0;
             soft_rst <= 1'b1;
-        end else if ((key_mode != mode_sel_active) || (source_external_req != source_external_active)) begin
+        end else if (FREQUENCY_SWEEP_ENABLE) begin
+            source_external_active <= 1'b1;
+            if (sweep_advance_pending) begin
+                if (sweep_index_active == 6'd63) begin
+                    sweep_index_active <= 6'd0;
+                    mode_sel_active <= (mode_sel_active == 3'd5) ?
+                        3'd0 : mode_sel_active + 3'd1;
+                end else begin
+                    sweep_index_active <= sweep_index_active + 6'd1;
+                end
+                soft_rst <= 1'b1;
+            end else begin
+                soft_rst <= 1'b0;
+            end
+        end else if ((key_mode != mode_sel_active) ||
+                     (source_external_req != source_external_active)) begin
             mode_sel_active <= sanitize_mode(key_mode);
             source_external_active <= source_external_req;
+            sweep_index_active <= 6'd0;
             soft_rst <= 1'b1;
         end else begin
             soft_rst <= 1'b0;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst_n || soft_rst || !FREQUENCY_SWEEP_ENABLE) begin
+            sweep_dwell_packet_count <= 8'd0;
+            sweep_packet_sample_count <= 8'd0;
+            sweep_advance_pending <= 1'b0;
+        end else if (sweep_advance_pending) begin
+            sweep_advance_pending <= 1'b0;
+        end else if (fir_din_valid) begin
+            if (sweep_packet_sample_count == 8'd255) begin
+                sweep_packet_sample_count <= 8'd0;
+                if (sweep_dwell_packet_count + 8'd1 >= sweep_dwell_packets) begin
+                    sweep_dwell_packet_count <= 8'd0;
+                    sweep_advance_pending <= 1'b1;
+                end else begin
+                    sweep_dwell_packet_count <= sweep_dwell_packet_count + 8'd1;
+                end
+            end else begin
+                sweep_packet_sample_count <= sweep_packet_sample_count + 8'd1;
+            end
         end
     end
 
@@ -1155,11 +1500,57 @@ module interpolation_filter_tft_core #(
 
             if (input_tick) begin
                 if (!pending_valid) begin
-                    tone_phase <= tone_phase + tone_inc_for_mode(mode_sel_active, source_external_active);
+                    tone_phase <= tone_phase +
+                        ((source_external_active && FREQUENCY_SWEEP_ENABLE) ?
+                         sweep_phase_increment :
+                         tone_inc_for_mode(mode_sel_active, source_external_active));
                     pending_sample <= sine_sample(tone_phase);
                     pending_valid <= 1'b1;
                 end
             end
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst_n || soft_rst)
+            telemetry_decim_phase <= 2'd0;
+        else if ((mode_sel_active == 3'd2) || (mode_sel_active == 3'd5)) begin
+            if (fir_dout_valid)
+                telemetry_decim_phase <= telemetry_decim_phase + 2'd1;
+        end else begin
+            telemetry_decim_phase <= 2'd0;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst_n)
+            telemetry_time_counter <= 64'd0;
+        else
+            telemetry_time_counter <= telemetry_time_counter + 64'd1;
+    end
+
+    always @(posedge clk) begin
+        if (!rst_n || soft_rst) begin
+            telemetry_input_time_fp <= 96'd0;
+            telemetry_output_time_fp <= 96'd0;
+            telemetry_epoch_valid <= 1'b0;
+        end else begin
+            if (fir_din_valid) begin
+                if (!telemetry_epoch_valid) begin
+                    telemetry_input_time_fp <=
+                        {telemetry_time_counter, 32'd0} +
+                        input_time_step_for_mode(mode_sel_active);
+                    telemetry_output_time_fp <=
+                        {telemetry_time_counter, 32'd0};
+                    telemetry_epoch_valid <= 1'b1;
+                end else begin
+                    telemetry_input_time_fp <= telemetry_input_time_fp +
+                        input_time_step_for_mode(mode_sel_active);
+                end
+            end
+            if (fir_dout_valid && telemetry_epoch_valid)
+                telemetry_output_time_fp <= telemetry_output_time_fp +
+                    output_time_step_for_mode(mode_sel_active);
         end
     end
 
@@ -1186,7 +1577,23 @@ module interpolation_filter_tft_core #(
             da_clk <= dac_clk_pending;
             dac_clk_pending <= 1'b0;
 
-            if (dac_test_output_active) begin
+            if (FREQUENCY_SWEEP_ENABLE) begin
+                da_data <= 8'd128;
+                da_clk <= 1'b0;
+                fifo_wr_ptr <= {FIFO_ADDR_BITS{1'b0}};
+                fifo_rd_ptr <= {FIFO_ADDR_BITS{1'b0}};
+                fifo_count <= {(FIFO_ADDR_BITS+1){1'b0}};
+                output_started <= 1'b0;
+                fifo_overflow <= 1'b0;
+                fifo_underflow <= 1'b0;
+                dac_test_div <= 6'd0;
+                dac_test_sample_count <= 10'd0;
+                dac_test_level <= 1'b0;
+                dac_pulse_count <= 24'd0;
+                da_data_last <= 8'd128;
+                dac_data_changed <= 1'b0;
+                dac_clk_pending <= 1'b0;
+            end else if (dac_test_output_active) begin
                 da_clk <= da_clk;
                 output_started <= 1'b0;
                 fifo_overflow <= 1'b0;
@@ -1283,11 +1690,6 @@ module interpolation_filter_tft_core #(
             output_count_latched <= 32'd0;
             ratio_pass_latched <= 1'b0;
             warm_latched <= 1'b0;
-            for (i = 0; i < TFT_W; i = i + 1) begin
-                input_wave_y[i] <= 9'd104;
-                output_min_y[i] <= 9'd236;
-                output_max_y[i] <= 9'd236;
-            end
         end else begin
             if (fir_dout_valid) begin
                 output_count <= output_count + 32'd1;
@@ -1298,9 +1700,11 @@ module interpolation_filter_tft_core #(
 
             if (fir_din_valid) begin
                 input_count <= input_count + 24'd1;
-                input_wave_y[capture_x] <= sample_to_y(fir_din, 9'd104, 9'd40, 9'd168);
-                output_min_y[capture_x] <= out_curr_seen ? out_curr_min_y : 9'd236;
-                output_max_y[capture_x] <= out_curr_seen ? out_curr_max_y : 9'd236;
+                waveform_memory[capture_x] <= {
+                    sample_to_y(fir_din, 9'd104, 9'd40, 9'd168),
+                    out_curr_seen ? out_curr_min_y : 9'd236,
+                    out_curr_seen ? out_curr_max_y : 9'd236
+                };
                 out_curr_min_y <= 9'd236;
                 out_curr_max_y <= 9'd236;
                 out_curr_seen <= 1'b0;
@@ -1334,6 +1738,9 @@ module interpolation_filter_tft_core #(
                 pixel_rgb = C_WHITE;
             if (text_pixel1(tft_x, tft_y, 9'd58, 9'd222, 3'd6, mode_sel_active, 1'b1))
                 pixel_rgb = C_WHITE;
+            if (FREQUENCY_SWEEP_ENABLE &&
+                sweep_index_pixel2(tft_x, tft_y, 9'd58, 9'd270, sweep_index_active))
+                pixel_rgb = C_YELLOW;
             if ((tft_x >= 9'd82) && (tft_x <= 9'd96) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
                 pixel_rgb = (dac_pulse_count != 24'd0) ? (dac_pulse_count[15] ? C_GREEN : C_CYAN) : C_RED;
             if ((tft_x >= 9'd130) && (tft_x <= 9'd258) && (tft_y >= 9'd238) && (tft_y <= 9'd247))
@@ -1376,15 +1783,15 @@ module interpolation_filter_tft_core #(
              ((tft_y >= 9'd174) && (tft_y <= 9'd298))))
             pixel_rgb = C_YELLOW;
 
-        if ((wave_read_x[4:0] == 5'd0) && between_y(tft_y, 9'd104, input_wave_y[wave_read_x]))
+        if ((wave_read_x[4:0] == 5'd0) && between_y(tft_y, 9'd104, wave_input_y))
             pixel_rgb = C_DIM;
         if (input_draw_col(wave_read_x) &&
-            (tft_y + 9'd2 >= input_wave_y[wave_read_x]) &&
-            (tft_y <= input_wave_y[wave_read_x] + 9'd2))
+            (tft_y + 9'd2 >= wave_input_y) &&
+            (tft_y <= wave_input_y + 9'd2))
             pixel_rgb = C_GREEN;
         if (output_draw_col(mode_sel_active, wave_read_x) &&
-            (tft_y + 9'd2 >= output_min_y[wave_read_x]) &&
-            (tft_y <= output_max_y[wave_read_x] + 9'd2))
+            (tft_y + 9'd2 >= wave_output_min_y) &&
+            (tft_y <= wave_output_max_y + 9'd2))
             pixel_rgb = C_CYAN;
 
         if ((tft_x >= 9'd390) && (tft_x <= 9'd468) && (tft_y >= 9'd8) && (tft_y <= 9'd31))
