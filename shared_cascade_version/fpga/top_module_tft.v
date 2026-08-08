@@ -20,6 +20,8 @@ module interpolation_filter_tft_top #(
     output wire                 da_clk,
 
     output wire                 phy_reset_n,
+    output wire                 phy_mdc,
+    inout  wire                 phy_mdio,
     output wire                 rgmii_txc,
     output wire                 rgmii_tx_ctl,
     output wire [3:0]           rgmii_txd,
@@ -46,14 +48,13 @@ module interpolation_filter_tft_top #(
     wire mmcm_clkfb_raw;
     wire mmcm_clkfb;
     wire mmcm_clk50_raw;
-    wire mmcm_clk125_raw;
-    wire mmcm_clk125_shifted_raw;
+    wire mmcm_clk25_raw;
     wire clk50;
-    wire clk125;
-    wire clk125_shifted;
+    wire clk25;
     wire mmcm_locked;
     reg [1:0] reset_release = 2'b00;
-    reg [1:0] reset_release_125 = 2'b00;
+    reg [1:0] reset_release_25 = 2'b00;
+    reg [1:0] phy_init_release_25 = 2'b00;
     reg [19:0] phy_reset_counter = 20'd0;
 
     MMCME2_BASE #(
@@ -61,10 +62,10 @@ module interpolation_filter_tft_top #(
         .CLKFBOUT_MULT_F(50.000),
         .CLKIN1_PERIOD(50.000),
         .CLKOUT0_DIVIDE_F(20.000),
-        .CLKOUT1_DIVIDE(8),
+        .CLKOUT1_DIVIDE(40),
         .CLKOUT1_PHASE(0.000),
-        .CLKOUT2_DIVIDE(8),
-        .CLKOUT2_PHASE(90.000),
+        .CLKOUT2_DIVIDE(40),
+        .CLKOUT2_PHASE(0.000),
         .DIVCLK_DIVIDE(1),
         .STARTUP_WAIT("FALSE")
     ) u_sys_mmcm (
@@ -76,9 +77,9 @@ module interpolation_filter_tft_top #(
         .CLKFBOUTB(),
         .CLKOUT0(mmcm_clk50_raw),
         .CLKOUT0B(),
-        .CLKOUT1(mmcm_clk125_raw),
+        .CLKOUT1(mmcm_clk25_raw),
         .CLKOUT1B(),
-        .CLKOUT2(mmcm_clk125_shifted_raw),
+        .CLKOUT2(),
         .CLKOUT2B(),
         .CLKOUT3(),
         .CLKOUT3B(),
@@ -98,14 +99,9 @@ module interpolation_filter_tft_top #(
         .O(clk50)
     );
 
-    BUFG u_clk125_bufg (
-        .I(mmcm_clk125_raw),
-        .O(clk125)
-    );
-
-    BUFG u_clk125_shifted_bufg (
-        .I(mmcm_clk125_shifted_raw),
-        .O(clk125_shifted)
+    BUFG u_clk25_bufg (
+        .I(mmcm_clk25_raw),
+        .O(clk25)
     );
 
     always @(posedge clk50) begin
@@ -115,11 +111,11 @@ module interpolation_filter_tft_top #(
             reset_release <= {reset_release[0], 1'b1};
     end
 
-    always @(posedge clk125) begin
+    always @(posedge clk25) begin
         if (!rst_n || !mmcm_locked)
-            reset_release_125 <= 2'b00;
+            reset_release_25 <= 2'b00;
         else
-            reset_release_125 <= {reset_release_125[0], 1'b1};
+            reset_release_25 <= {reset_release_25[0], 1'b1};
     end
 
     always @(posedge clk50) begin
@@ -130,6 +126,28 @@ module interpolation_filter_tft_top #(
     end
 
     assign phy_reset_n = (phy_reset_counter == 20'd500_000);
+
+    wire phy_init_done;
+
+    rtl8211e_mdio_init #(
+        .CLK_HZ(CLK_HZ),
+        .MDC_HZ(1_000_000)
+    ) u_phy_init (
+        .clk(clk50),
+        .rst_n(phy_reset_n),
+        .mdc(phy_mdc),
+        .mdio(phy_mdio),
+        .init_done(phy_init_done)
+    );
+
+    always @(posedge clk25) begin
+        if (!reset_release_25[1])
+            phy_init_release_25 <= 2'b00;
+        else
+            phy_init_release_25 <= {
+                phy_init_release_25[0], phy_init_done
+            };
+    end
 
     wire signed [DATA_BITS-1:0] telemetry_input_sample;
     wire                        telemetry_input_sample_valid;
@@ -145,7 +163,44 @@ module interpolation_filter_tft_top #(
     wire [7:0]                  telemetry_sweep_point;
     wire [7:0]                  telemetry_gmii_txd;
     wire                        telemetry_gmii_tx_en;
+    wire                        telemetry_gmii_byte_advance;
     wire [31:0]                 telemetry_dropped_samples;
+    reg  [1:0]                  telemetry_tx_en_sync50 = 2'b00;
+    reg                         telemetry_input_seen = 1'b0;
+    reg                         telemetry_output_seen = 1'b0;
+    reg                         telemetry_packet_seen = 1'b0;
+    (* mark_debug = "true" *) wire [15:0] ethernet_debug_status;
+
+    always @(posedge clk50) begin
+        if (!reset_release[1]) begin
+            telemetry_tx_en_sync50 <= 2'b00;
+            telemetry_input_seen <= 1'b0;
+            telemetry_output_seen <= 1'b0;
+            telemetry_packet_seen <= 1'b0;
+        end else begin
+            telemetry_tx_en_sync50 <= {
+                telemetry_tx_en_sync50[0], telemetry_gmii_tx_en
+            };
+            if (telemetry_input_sample_valid)
+                telemetry_input_seen <= 1'b1;
+            if (telemetry_output_sample_valid)
+                telemetry_output_seen <= 1'b1;
+            if (telemetry_tx_en_sync50[1])
+                telemetry_packet_seen <= 1'b1;
+        end
+    end
+
+    assign ethernet_debug_status = {
+        |telemetry_dropped_samples,
+        telemetry_gmii_txd,
+        telemetry_gmii_byte_advance,
+        telemetry_gmii_tx_en,
+        telemetry_packet_seen,
+        telemetry_output_seen,
+        telemetry_input_seen,
+        phy_init_release_25[1],
+        phy_init_done
+    };
 
     interpolation_filter_tft_core #(
         .CLK_HZ(CLK_HZ),
@@ -189,9 +244,10 @@ module interpolation_filter_tft_top #(
 
     ifir_dual_udp_packetizer u_udp_packetizer (
         .capture_clk(clk50),
-        .tx_clk(clk125),
+        .tx_clk(clk25),
         .capture_rst_n(reset_release[1]),
-        .tx_rst_n(reset_release_125[1]),
+        .tx_rst_n(phy_init_release_25[1]),
+        .tx_byte_advance(telemetry_gmii_byte_advance),
         .input_sample_data(telemetry_input_sample),
         .input_sample_valid(telemetry_input_sample_valid),
         .input_sample_timestamp(telemetry_input_timestamp),
@@ -210,11 +266,11 @@ module interpolation_filter_tft_top #(
     );
 
     rgmii_tx u_rgmii_tx (
-        .clk125(clk125),
-        .clk125_shifted(clk125_shifted),
-        .rst(!reset_release_125[1]),
+        .clk25(clk25),
+        .rst(!phy_init_release_25[1]),
         .gmii_data(telemetry_gmii_txd),
         .gmii_tx_en(telemetry_gmii_tx_en),
+        .gmii_byte_advance(telemetry_gmii_byte_advance),
         .rgmii_txc(rgmii_txc),
         .rgmii_tx_ctl(rgmii_tx_ctl),
         .rgmii_txd(rgmii_txd)

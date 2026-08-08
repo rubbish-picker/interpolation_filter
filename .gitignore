@@ -62,3 +62,6 @@ _fpga_schematic.txt
 
 # Competition reports and generated deliverables stay local.
 /regional_final/
+
+# Local hardware-debug scratch workspace.
+/tmp/

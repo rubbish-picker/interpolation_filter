@@ -29,7 +29,7 @@ prefixes.
 - `sim/run_regression.ps1`: six-mode exact fixed-point and throughput tests.
 - `rtl/frequency_sweep_rom.v`: 64-point logarithmic sweep table and dwell schedule.
 - `rtl/ifir_dual_udp_packetizer.v`: independent 24-bit input/output protocol-v2 packetizer.
-- `rtl/rgmii_tx.v`: 1 Gbit/s RTL8211EG RGMII transmit boundary.
+- `rtl/rgmii_tx.v`: fixed 100 Mbit/s RTL8211EG RGMII transmit boundary.
 - `ethernet/dashboard.py`: six-mode input/output waveform, FFT, gain, and phase dashboard.
 - `fpga/top_module_tft.v`: retained TFT/DAC board wrapper.
 - `fpga/top_module.v`: retained external AD/DA board wrapper.

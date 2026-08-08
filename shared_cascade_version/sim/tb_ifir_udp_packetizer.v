@@ -18,21 +18,28 @@ module tb_ifir_udp_packetizer;
 
     wire [7:0] gmii_txd;
     wire gmii_tx_en;
+    wire tx_byte_advance;
     wire [31:0] dropped_samples;
+    wire rgmii_txc;
+    wire rgmii_tx_ctl;
+    wire [3:0] rgmii_txd;
 
     integer output_file;
     integer sample_index;
     integer byte_count = 0;
     reg [1023:0] output_path;
+    reg [3:0] first_nibble = 4'd0;
+    reg nibble_pending = 1'b0;
 
     always #10 capture_clk = !capture_clk;
-    always #4 tx_clk = !tx_clk;
+    always #20 tx_clk = !tx_clk;
 
     ifir_dual_udp_packetizer dut (
         .capture_clk(capture_clk),
         .tx_clk(tx_clk),
         .capture_rst_n(rst_n),
         .tx_rst_n(rst_n),
+        .tx_byte_advance(tx_byte_advance),
         .input_sample_data(input_sample_data),
         .input_sample_valid(input_sample_valid),
         .input_sample_timestamp(input_sample_timestamp),
@@ -48,6 +55,17 @@ module tb_ifir_udp_packetizer;
         .gmii_txd(gmii_txd),
         .gmii_tx_en(gmii_tx_en),
         .dropped_samples(dropped_samples)
+    );
+
+    rgmii_tx u_rgmii_tx (
+        .clk25(tx_clk),
+        .rst(!rst_n),
+        .gmii_data(gmii_txd),
+        .gmii_tx_en(gmii_tx_en),
+        .gmii_byte_advance(tx_byte_advance),
+        .rgmii_txc(rgmii_txc),
+        .rgmii_tx_ctl(rgmii_tx_ctl),
+        .rgmii_txd(rgmii_txd)
     );
 
     initial begin
@@ -76,21 +94,35 @@ module tb_ifir_udp_packetizer;
         output_sample_valid <= 1'b0;
 
         wait (byte_count == 1724);
-        wait (!gmii_tx_en);
+        wait (!rgmii_tx_ctl);
         repeat (20) @(posedge tx_clk);
         $fclose(output_file);
 
-        if (dropped_samples != 0)
+        if (nibble_pending)
+            $fatal(1, "FAIL: RGMII frame ended after only one nibble");
+        else if (dropped_samples != 0)
             $display("FAIL: dropped_samples=%0d", dropped_samples);
         else
-            $display("PASS: captured two protocol-v2 Ethernet frames (%0d bytes)", byte_count);
+            $display(
+                "PASS: captured two protocol-v2 Ethernet frames from RGMII (%0d bytes)",
+                byte_count
+            );
         $finish;
     end
 
-    always @(negedge tx_clk) begin
-        if (gmii_tx_en) begin
-            byte_count <= byte_count + 1;
-            $fwrite(output_file, "%02x\n", gmii_txd);
+    always @(posedge rgmii_txc) begin
+        #1;
+        if (rgmii_tx_ctl) begin
+            if (!nibble_pending) begin
+                first_nibble = rgmii_txd;
+                nibble_pending = 1'b1;
+            end else begin
+                byte_count = byte_count + 1;
+                $fwrite(output_file, "%02x\n", {rgmii_txd, first_nibble});
+                nibble_pending = 1'b0;
+            end
+        end else if (nibble_pending) begin
+            $fatal(1, "FAIL: RGMII TX_CTL deasserted between byte nibbles");
         end
     end
 

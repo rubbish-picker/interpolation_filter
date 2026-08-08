@@ -1,7 +1,7 @@
 Copyright 1986-2018 Xilinx, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2018.1 (win64) Build 2188600 Wed Apr  4 18:40:38 MDT 2018
-| Date         : Sat Aug  8 15:36:09 2026
+| Date         : Sun Aug  9 02:35:24 2026
 | Host         : uid109 running 64-bit major release  (build 9200)
 | Command      : report_utilization -hierarchical -file C:/Users/27940/Desktop/math/interpolation_filter/shared_cascade_version/reports/tft_top/utilization_hier.rpt
 | Design       : interpolation_filter_tft_top
@@ -21,16 +21,19 @@ Table of Contents
 +----------------------------------+-------------------------------+------------+------------+---------+------+------+--------+--------+--------------+
 |             Instance             |             Module            | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP48 Blocks |
 +----------------------------------+-------------------------------+------------+------------+---------+------+------+--------+--------+--------------+
-| interpolation_filter_tft_top     |                         (top) |       5061 |       5061 |       0 |    0 | 7123 |      0 |      4 |            2 |
-|   (interpolation_filter_tft_top) |                         (top) |         59 |         59 |       0 |    0 |   25 |      0 |      0 |            0 |
-|   u_core                         | interpolation_filter_tft_core |       4304 |       4304 |       0 |    0 | 5646 |      0 |      2 |            2 |
-|     (u_core)                     | interpolation_filter_tft_core |       2089 |       2089 |       0 |    0 | 3997 |      0 |      1 |            1 |
-|     u_fir                        |     shared_cascade_interp_fir |       1018 |       1018 |       0 |    0 | 1532 |      0 |      1 |            1 |
-|       (u_fir)                    |     shared_cascade_interp_fir |        996 |        996 |       0 |    0 | 1532 |      0 |      0 |            1 |
+| interpolation_filter_tft_top     |                         (top) |       5272 |       5272 |       0 |    0 | 7278 |      0 |      4 |            2 |
+|   (interpolation_filter_tft_top) |                         (top) |         55 |         55 |       0 |    0 |   32 |      0 |      0 |            0 |
+|   u_core                         | interpolation_filter_tft_core |       4284 |       4284 |       0 |    0 | 5647 |      0 |      2 |            2 |
+|     (u_core)                     | interpolation_filter_tft_core |       1892 |       1892 |       0 |    0 | 3996 |      0 |      1 |            1 |
+|     u_fir                        |     shared_cascade_interp_fir |       1030 |       1030 |       0 |    0 | 1535 |      0 |      1 |            1 |
+|       (u_fir)                    |     shared_cascade_interp_fir |       1008 |       1008 |       0 |    0 | 1535 |      0 |      0 |            1 |
 |       u_coeff_rom                |      shared_cascade_coeff_rom |         22 |         22 |       0 |    0 |    0 |      0 |      1 |            0 |
-|     u_tft                        |          tft_8080_scan_driver |       1201 |       1201 |       0 |    0 |  117 |      0 |      0 |            0 |
-|   u_rgmii_tx                     |                      rgmii_tx |          0 |          0 |       0 |    0 |    0 |      0 |      0 |            0 |
-|   u_udp_packetizer               |      ifir_dual_udp_packetizer |        698 |        698 |       0 |    0 | 1452 |      0 |      2 |            0 |
+|     u_tft                        |          tft_8080_scan_driver |       1367 |       1367 |       0 |    0 |  116 |      0 |      0 |            0 |
+|   u_phy_init                     |            rtl8211e_mdio_init |        167 |        167 |       0 |    0 |  146 |      0 |      0 |            0 |
+|     (u_phy_init)                 |            rtl8211e_mdio_init |         83 |         83 |       0 |    0 |   89 |      0 |      0 |            0 |
+|     u_mdio_master                |          mdio_clause22_master |         84 |         84 |       0 |    0 |   57 |      0 |      0 |            0 |
+|   u_rgmii_tx                     |                      rgmii_tx |          1 |          1 |       0 |    0 |    1 |      0 |      0 |            0 |
+|   u_udp_packetizer               |      ifir_dual_udp_packetizer |        765 |        765 |       0 |    0 | 1452 |      0 |      2 |            0 |
 +----------------------------------+-------------------------------+------------+------------+---------+------+------+--------+--------+--------------+
 * Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
 

@@ -2,16 +2,20 @@
 
 // Protocol v2 packetizer. Input and output streams have independent dual-bank
 // capture memories, so the low-rate input stream never throttles FIR output
-// telemetry. Stable completed banks cross into the 125 MHz transmit domain by
+// telemetry. Stable completed banks cross into the RGMII transmit domain by
 // toggle handshakes.
 module ifir_dual_udp_packetizer #(
     parameter integer DATA_BITS = 24,
-    parameter integer SAMPLES_PER_PACKET = 256
+    parameter integer SAMPLES_PER_PACKET = 256,
+    parameter [47:0] DESTINATION_MAC = 48'h6C1FF7EAC3BE,
+    parameter [31:0] SOURCE_IPV4 = 32'hA9FE6402,
+    parameter [31:0] DESTINATION_IPV4 = 32'hA9FE6AFB
 ) (
     input  wire                         capture_clk,
     input  wire                         tx_clk,
     input  wire                         capture_rst_n,
     input  wire                         tx_rst_n,
+    input  wire                         tx_byte_advance,
 
     input  wire signed [DATA_BITS-1:0]  input_sample_data,
     input  wire                         input_sample_valid,
@@ -39,6 +43,35 @@ module ifir_dual_udp_packetizer #(
     localparam integer IP_TOTAL_LENGTH = 20 + UDP_LENGTH;
     localparam integer ETHERNET_FRAME_BYTES = 14 + IP_TOTAL_LENGTH;
     localparam integer SAMPLE_FRAME_OFFSET = 42 + TELEMETRY_HEADER_BYTES;
+
+    function automatic [15:0] ipv4_header_checksum;
+        input [15:0] total_length;
+        input [31:0] source_ipv4;
+        input [31:0] destination_ipv4;
+        reg [19:0] checksum_sum;
+        begin
+            checksum_sum =
+                20'h04500 +
+                {4'd0, total_length} +
+                20'h04000 +
+                20'h04011 +
+                {4'd0, source_ipv4[31:16]} +
+                {4'd0, source_ipv4[15:0]} +
+                {4'd0, destination_ipv4[31:16]} +
+                {4'd0, destination_ipv4[15:0]};
+            checksum_sum =
+                {4'd0, checksum_sum[15:0]} + checksum_sum[19:16];
+            checksum_sum =
+                {4'd0, checksum_sum[15:0]} + checksum_sum[19:16];
+            ipv4_header_checksum = ~checksum_sum[15:0];
+        end
+    endfunction
+
+    localparam [15:0] IP_HEADER_CHECKSUM = ipv4_header_checksum(
+        IP_TOTAL_LENGTH[15:0],
+        SOURCE_IPV4,
+        DESTINATION_IPV4
+    );
 
     localparam [2:0] TX_IDLE     = 3'd0;
     localparam [2:0] TX_PREAMBLE = 3'd1;
@@ -481,8 +514,10 @@ module ifir_dual_udp_packetizer #(
     integer payload_offset;
 
     always @(posedge tx_clk) begin
-        input_current_sample <= input_sample_memory[input_read_address];
-        output_current_sample <= output_sample_memory[output_read_address];
+        if (tx_byte_advance) begin
+            input_current_sample <= input_sample_memory[input_read_address];
+            output_current_sample <= output_sample_memory[output_read_address];
+        end
     end
 
     always @* begin
@@ -546,7 +581,12 @@ module ifir_dual_udp_packetizer #(
         frame_byte_value = 8'h00;
         payload_offset = frame_index - 10'd42;
         case (frame_index)
-            10'd0, 10'd1, 10'd2, 10'd3, 10'd4, 10'd5: frame_byte_value = 8'hFF;
+            10'd0:  frame_byte_value = DESTINATION_MAC[47:40];
+            10'd1:  frame_byte_value = DESTINATION_MAC[39:32];
+            10'd2:  frame_byte_value = DESTINATION_MAC[31:24];
+            10'd3:  frame_byte_value = DESTINATION_MAC[23:16];
+            10'd4:  frame_byte_value = DESTINATION_MAC[15:8];
+            10'd5:  frame_byte_value = DESTINATION_MAC[7:0];
             10'd6:  frame_byte_value = 8'h02;
             10'd7:  frame_byte_value = 8'h49;
             10'd8:  frame_byte_value = 8'h46;
@@ -565,13 +605,16 @@ module ifir_dual_udp_packetizer #(
             10'd21: frame_byte_value = 8'h00;
             10'd22: frame_byte_value = 8'h40;
             10'd23: frame_byte_value = 8'h11;
-            10'd24: frame_byte_value = 8'h75;
-            10'd25: frame_byte_value = 8'hCF;
-            10'd26: frame_byte_value = 8'hC0;
-            10'd27: frame_byte_value = 8'hA8;
-            10'd28: frame_byte_value = 8'h01;
-            10'd29: frame_byte_value = 8'h32;
-            10'd30, 10'd31, 10'd32, 10'd33: frame_byte_value = 8'hFF;
+            10'd24: frame_byte_value = IP_HEADER_CHECKSUM[15:8];
+            10'd25: frame_byte_value = IP_HEADER_CHECKSUM[7:0];
+            10'd26: frame_byte_value = SOURCE_IPV4[31:24];
+            10'd27: frame_byte_value = SOURCE_IPV4[23:16];
+            10'd28: frame_byte_value = SOURCE_IPV4[15:8];
+            10'd29: frame_byte_value = SOURCE_IPV4[7:0];
+            10'd30: frame_byte_value = DESTINATION_IPV4[31:24];
+            10'd31: frame_byte_value = DESTINATION_IPV4[23:16];
+            10'd32: frame_byte_value = DESTINATION_IPV4[15:8];
+            10'd33: frame_byte_value = DESTINATION_IPV4[7:0];
             10'd34: frame_byte_value = 8'h0F;
             10'd35: frame_byte_value = 8'hA0;
             10'd36: frame_byte_value = 8'h0F;
@@ -684,6 +727,7 @@ module ifir_dual_udp_packetizer #(
             output_ready1_sync1 <= output_ready_toggle1;
             output_ready1_sync2 <= output_ready1_sync1;
 
+            if (tx_byte_advance) begin
             case (tx_state)
                 TX_IDLE: begin
                     gmii_tx_en <= 1'b0;
@@ -753,7 +797,7 @@ module ifir_dual_udp_packetizer #(
                         frame_index <= 10'd1;
                         tx_sample_index <= 8'd0;
                         tx_sample_byte <= 2'd0;
-                        frame_byte_pending <= 8'hFF;
+                        frame_byte_pending <= DESTINATION_MAC[47:40];
                         crc_state <= 32'hFFFFFFFF;
                         tx_state <= TX_FRAME;
                     end else begin
@@ -830,6 +874,7 @@ module ifir_dual_udp_packetizer #(
 
                 default: tx_state <= TX_IDLE;
             endcase
+            end
         end
     end
 endmodule

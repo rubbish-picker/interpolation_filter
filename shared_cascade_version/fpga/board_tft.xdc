@@ -28,11 +28,12 @@ set_property IOSTANDARD LVCMOS33 [get_ports da_clk]
 set_property IOSTANDARD LVCMOS33 [get_ports {da_data[*]}]
 
 ## RTL8211EG transmit-only RGMII telemetry interface.
-## Pin tracing was cross-checked through the base-board BTB connector and the
-## FPGA core schematic. This corrects the duplicated TXD2/TXD3 labels in the
-## vendor IO spreadsheet: BTB 63 -> P1_C7_P -> D15 and
-## BTB 67 -> P1_D0_P -> C14.
+## The platform IO table identifies each MAC signal by the Artix-7 pin
+## function. The package pins below are the direct Vivado device-database
+## mapping for those functions.
 set_property PACKAGE_PIN D14 [get_ports phy_reset_n]
+set_property PACKAGE_PIN E14 [get_ports phy_mdc]
+set_property PACKAGE_PIN E16 [get_ports phy_mdio]
 set_property PACKAGE_PIN C18 [get_ports rgmii_txc]
 set_property PACKAGE_PIN H15 [get_ports rgmii_tx_ctl]
 set_property PACKAGE_PIN G15 [get_ports {rgmii_txd[0]}]
@@ -40,13 +41,17 @@ set_property PACKAGE_PIN C15 [get_ports {rgmii_txd[1]}]
 set_property PACKAGE_PIN D15 [get_ports {rgmii_txd[2]}]
 set_property PACKAGE_PIN C14 [get_ports {rgmii_txd[3]}]
 set_property IOSTANDARD LVCMOS33 [get_ports phy_reset_n]
+set_property IOSTANDARD LVCMOS33 [get_ports phy_mdc]
+set_property IOSTANDARD LVCMOS33 [get_ports phy_mdio]
 set_property IOSTANDARD LVCMOS33 [get_ports rgmii_txc]
 set_property IOSTANDARD LVCMOS33 [get_ports rgmii_tx_ctl]
 set_property IOSTANDARD LVCMOS33 [get_ports {rgmii_txd[*]}]
 set_property SLEW FAST [get_ports rgmii_txc]
 set_property SLEW FAST [get_ports rgmii_tx_ctl]
 set_property SLEW FAST [get_ports {rgmii_txd[*]}]
+set_property SLEW SLOW [get_ports phy_mdc]
 set_property DRIVE 8 [get_ports phy_reset_n]
+set_property DRIVE 8 [get_ports phy_mdc]
 set_property DRIVE 8 [get_ports rgmii_txc]
 set_property DRIVE 8 [get_ports rgmii_tx_ctl]
 set_property DRIVE 8 [get_ports {rgmii_txd[*]}]

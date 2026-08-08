@@ -9,6 +9,7 @@ read_verilog [list [file join $version_dir rtl shared_cascade_interp_fir.v]]
 read_verilog [list [file join $version_dir rtl frequency_sweep_rom.v]]
 read_verilog [list [file join $version_dir rtl ifir_dual_udp_packetizer.v]]
 read_verilog [list [file join $version_dir rtl rgmii_tx.v]]
+read_verilog [list [file join $version_dir rtl rtl8211e_mdio_init.v]]
 read_verilog [list [file join $origin_dir top_module_tft.v]]
 read_xdc [list [file join $origin_dir board_tft.xdc]]
 
@@ -17,12 +18,12 @@ set checkpoint_name "interpolation_filter_tft_top_routed.dcp"
 set bit_name "shared_cascade_tft_top.bit"
 synth_design -top interpolation_filter_tft_top -part xc7a35tfgg484-2
 
-# The packetizer treats the 50 MHz capture side and 125 MHz GMII side as
+# The packetizer treats the 50 MHz capture side and 25 MHz RGMII side as
 # asynchronous domains. Data banks remain stable until a synchronized toggle
 # handshake acknowledges the complete packet.
 set_clock_groups -asynchronous \
     -group [get_clocks mmcm_clk50_raw] \
-    -group [get_clocks {mmcm_clk125_raw mmcm_clk125_shifted_raw}]
+    -group [get_clocks mmcm_clk25_raw]
 
 set report_dir [file join $version_dir reports $report_name]
 file mkdir $report_dir

@@ -21,8 +21,13 @@ usage_statistics_webtalk.*
 *.str
 *.pb
 *.wdb
+*.ltx
 
 # Rebuildable implementation artifacts
 *.dcp
 *.bit
+
+# Hardware-debug captures and generated reports
+reports/*_debug/
+reports/mdio/
 
