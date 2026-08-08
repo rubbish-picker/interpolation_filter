@@ -83,6 +83,19 @@ The repository-root PowerShell entry point for this branch is:
 
 `program` always stops for manual board power-on before opening the JTAG target.
 
+For the final demonstration, the repository-root programming shortcut is:
+
+```powershell
+.\program_final.ps1
+.\program_final.ps1 -Rebuild
+.\program_final.ps1 -CheckOnly
+```
+
+The default command programs the verified existing image. `-Rebuild` runs the
+complete Vivado implementation first, while `-CheckOnly` prints the image
+metadata and SHA256 without opening JTAG. Every run writes a timestamped UTF-8
+log under the repository-root `logs` directory.
+
 The TFT image is a unified runtime-switchable bitstream. It boots in normal
 TFT/DAC/Ethernet mode. The rightmost key on the second matrix-keypad row toggles
 the automatic six-mode 64-point Ethernet sweep. During a sweep AD9708 is held

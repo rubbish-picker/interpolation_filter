@@ -45,8 +45,12 @@ USB 转网口对 FPGA 协议透明。FPGA 使用源地址 `192.168.1.50`、源/�
 统一位流默认进入普通模式。构建并烧录：
 
 ```powershell
-.\national_final_workflow.ps1 rebuild-program
+.\program_final.ps1
 ```
+
+需要重新实现并烧录时使用 `.\program_final.ps1 -Rebuild`；只检查现场位流及 SHA256
+而不连接 JTAG 时使用 `.\program_final.ps1 -CheckOnly`。每次运行的记录保存在仓库根目录
+`logs/program_final_*.log`。
 
 矩阵键盘第二排最右键为普通/扫频切换键，建议在实物上贴 `SWEEP` 标签：
 

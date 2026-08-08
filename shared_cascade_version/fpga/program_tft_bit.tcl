@@ -14,7 +14,7 @@ if {[llength $devices] == 0} {
 }
 set dev [lindex [get_hw_devices xc7a35t*] 0]
 if {$dev eq ""} {
-    set dev [lindex $devices 0]
+    error "Target xc7a35t FPGA was not found. Detected devices: $devices"
 }
 
 current_hw_device $dev
