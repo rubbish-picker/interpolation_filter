@@ -356,6 +356,7 @@ class TelemetryState:
         self.last_packet_sequence: int | None = None
         self.last_packet_time = 0.0
         self.latest_mode = 0
+        self.sweep_active = False
         self.demo_response: list[list[dict[str, float | int]]] = [[] for _ in MODE_LABELS]
 
     def ingest(self, payload: bytes) -> None:
@@ -412,6 +413,14 @@ class TelemetryState:
             self.last_packet_sequence = packet_sequence
             mode_state = self.modes[mode]
             stream = mode_state.input if packet_type == PACKET_INPUT else mode_state.output
+            sweep_active = bool(flags & 0x10)
+            if sweep_active and not self.sweep_active:
+                for item in self.modes:
+                    item.response.clear()
+                    item.active_measurement_point = 255
+                    item.input.ring.clear()
+                    item.output.ring.clear()
+            self.sweep_active = sweep_active
             if stream.expected_sequence is not None:
                 sample_gap = (first_sample_sequence - stream.expected_sequence) & 0xFFFFFFFF
                 if 0 < sample_gap < 0x80000000:
@@ -512,8 +521,8 @@ class TelemetryState:
                 "latest_mode": self.latest_mode,
                 "mode_label": MODE_LABELS[selected_mode],
                 "tone_hz": tone_hz,
-                "sweep_point": mode_state.sweep_point,
-                "sweep": bool(flags & 0x10),
+                "sweep_point": mode_state.sweep_point if self.sweep_active else 255,
+                "sweep": self.sweep_active,
                 "external": bool(flags & 0x01),
                 "fifo_overflow": bool(flags & 0x02),
                 "fifo_underflow": bool(flags & 0x04),

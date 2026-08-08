@@ -1,5 +1,7 @@
 set script_file [string map {\ /} [info script]]
-set bit_file [file normalize [file join [file dirname $script_file] shared_cascade_tft_frequency_sweep.bit]]
+# Compatibility entry point: sweep is now selected at runtime in the unified
+# TFT image, so this script programs the same bitstream as program_tft_bit.tcl.
+set bit_file [file normalize [file join [file dirname $script_file] shared_cascade_tft_top.bit]]
 if {![file exists $bit_file]} {
     error "Missing bitstream: $bit_file"
 }

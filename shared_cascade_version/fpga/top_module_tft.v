@@ -11,8 +11,7 @@ module interpolation_filter_tft_top #(
     parameter integer NCO_BITS       = 32,
     parameter integer FIFO_ADDR_BITS = 8,
     parameter integer FIFO_PREFILL   = 16,
-    parameter integer KEY_SCAN_DIV   = 12_500,
-    parameter integer FREQUENCY_SWEEP_ENABLE = 0
+    parameter integer KEY_SCAN_DIV   = 12_500
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -154,8 +153,7 @@ module interpolation_filter_tft_top #(
         .NCO_BITS(NCO_BITS),
         .FIFO_ADDR_BITS(FIFO_ADDR_BITS),
         .FIFO_PREFILL(FIFO_PREFILL),
-        .KEY_SCAN_DIV(KEY_SCAN_DIV),
-        .FREQUENCY_SWEEP_ENABLE(FREQUENCY_SWEEP_ENABLE)
+        .KEY_SCAN_DIV(KEY_SCAN_DIV)
     ) u_core (
         .clk(clk50),
         .rst_n(reset_release[1]),
@@ -242,8 +240,7 @@ module interpolation_filter_tft_core #(
     parameter integer NCO_BITS       = 32,
     parameter integer FIFO_ADDR_BITS = 8,
     parameter integer FIFO_PREFILL   = 16,
-    parameter integer KEY_SCAN_DIV   = 12_500,
-    parameter integer FREQUENCY_SWEEP_ENABLE = 0
+    parameter integer KEY_SCAN_DIV   = 12_500
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -358,7 +355,8 @@ module interpolation_filter_tft_core #(
     reg       source_external_req;
     reg       source_external_active;
     reg       dac_test_req;
-    reg [5:0] sweep_index_req;
+    reg       sweep_mode_req;
+    reg       sweep_mode_active;
     reg [5:0] sweep_index_active;
     reg [7:0] sweep_dwell_packet_count;
     reg [7:0] sweep_packet_sample_count;
@@ -583,21 +581,21 @@ module interpolation_filter_tft_core #(
     assign telemetry_mode = mode_sel_active;
     assign telemetry_flags = {
         3'd0,
-        (FREQUENCY_SWEEP_ENABLE != 0),
+        sweep_mode_active,
         ratio_pass_latched,
         fifo_underflow,
         fifo_overflow,
         source_external_active
     };
     assign telemetry_tone_hz = source_external_active ?
-        (FREQUENCY_SWEEP_ENABLE ? sweep_frequency : 32'd8_000) :
+        (sweep_mode_active ? sweep_frequency : 32'd8_000) :
         32'd100;
     assign telemetry_output_rate_hz =
         ((mode_sel_active == 3'd2) || (mode_sel_active == 3'd5)) ?
         (output_rate_for_mode(mode_sel_active) >> 2) :
         output_rate_for_mode(mode_sel_active);
     assign telemetry_sweep_point =
-        FREQUENCY_SWEEP_ENABLE ? {2'd0, sweep_index_active} : 8'hFF;
+        sweep_mode_active ? {2'd0, sweep_index_active} : 8'hFF;
 
     function automatic input_draw_col;
         input [8:0] x;
@@ -679,24 +677,10 @@ module interpolation_filter_tft_core #(
         end
     endfunction
 
-    function automatic dac_test_key;
+    function automatic sweep_toggle_key;
         input [3:0] key;
         begin
-            dac_test_key = (key == 4'd13);
-        end
-    endfunction
-
-    function automatic sweep_previous_key;
-        input [3:0] key;
-        begin
-            sweep_previous_key = (key == 4'd2);
-        end
-    endfunction
-
-    function automatic sweep_next_key;
-        input [3:0] key;
-        begin
-            sweep_next_key = (key == 4'd6);
+            sweep_toggle_key = (key == 4'd13);
         end
     endfunction
 
@@ -1361,7 +1345,7 @@ module interpolation_filter_tft_core #(
             key_mode <= 3'd5;
             source_external_req <= DAC_OUTPUT_ON_BOOT;
             dac_test_req <= 1'b0;
-            sweep_index_req <= 6'd0;
+            sweep_mode_req <= 1'b0;
             key_scan_cnt <= 16'd0;
             key_col_idx <= 2'd0;
             key_col <= 4'b1110;
@@ -1393,22 +1377,16 @@ module interpolation_filter_tft_core #(
                     if (key_frame_final == 4'hF) begin
                         key_pressed_latched <= 1'b0;
                     end else if ((key_stable_cnt >= 3'd1) && !key_pressed_latched) begin
-                        if (mode_from_key(key_frame_final) <= 3'd5) begin
+                        if (sweep_toggle_key(key_frame_final)) begin
+                            sweep_mode_req <= !sweep_mode_req;
+                            key_pressed_latched <= 1'b1;
+                        end else if (!sweep_mode_req &&
+                                     (mode_from_key(key_frame_final) <= 3'd5)) begin
                             key_mode <= mode_from_key(key_frame_final);
                             key_pressed_latched <= 1'b1;
-                        end else if (source_toggle_key(key_frame_final)) begin
+                        end else if (!sweep_mode_req &&
+                                     source_toggle_key(key_frame_final)) begin
                             source_external_req <= !source_external_req;
-                            key_pressed_latched <= 1'b1;
-                        end else if (dac_test_key(key_frame_final)) begin
-                            dac_test_req <= !dac_test_req;
-                            key_pressed_latched <= 1'b1;
-                        end else if (FREQUENCY_SWEEP_ENABLE && sweep_previous_key(key_frame_final)) begin
-                            sweep_index_req <= (sweep_index_req == 6'd0) ?
-                                6'd63 : sweep_index_req - 6'd1;
-                            key_pressed_latched <= 1'b1;
-                        end else if (FREQUENCY_SWEEP_ENABLE && sweep_next_key(key_frame_final)) begin
-                            sweep_index_req <= (sweep_index_req == 6'd63) ?
-                                6'd0 : sweep_index_req + 6'd1;
                             key_pressed_latched <= 1'b1;
                         end
                     end
@@ -1426,12 +1404,23 @@ module interpolation_filter_tft_core #(
 
     always @(posedge clk) begin
         if (!rst_n) begin
-            mode_sel_active <= FREQUENCY_SWEEP_ENABLE ? 3'd0 : 3'd5;
-            source_external_active <= FREQUENCY_SWEEP_ENABLE ?
-                1'b1 : DAC_OUTPUT_ON_BOOT;
+            mode_sel_active <= 3'd5;
+            source_external_active <= DAC_OUTPUT_ON_BOOT;
+            sweep_mode_active <= 1'b0;
             sweep_index_active <= 6'd0;
             soft_rst <= 1'b1;
-        end else if (FREQUENCY_SWEEP_ENABLE) begin
+        end else if (sweep_mode_req != sweep_mode_active) begin
+            sweep_mode_active <= sweep_mode_req;
+            sweep_index_active <= 6'd0;
+            if (sweep_mode_req) begin
+                mode_sel_active <= 3'd0;
+                source_external_active <= 1'b1;
+            end else begin
+                mode_sel_active <= sanitize_mode(key_mode);
+                source_external_active <= source_external_req;
+            end
+            soft_rst <= 1'b1;
+        end else if (sweep_mode_active) begin
             source_external_active <= 1'b1;
             if (sweep_advance_pending) begin
                 if (sweep_index_active == 6'd63) begin
@@ -1457,7 +1446,7 @@ module interpolation_filter_tft_core #(
     end
 
     always @(posedge clk) begin
-        if (!rst_n || soft_rst || !FREQUENCY_SWEEP_ENABLE) begin
+        if (!rst_n || soft_rst || !sweep_mode_active) begin
             sweep_dwell_packet_count <= 8'd0;
             sweep_packet_sample_count <= 8'd0;
             sweep_advance_pending <= 1'b0;
@@ -1501,7 +1490,7 @@ module interpolation_filter_tft_core #(
             if (input_tick) begin
                 if (!pending_valid) begin
                     tone_phase <= tone_phase +
-                        ((source_external_active && FREQUENCY_SWEEP_ENABLE) ?
+                        ((source_external_active && sweep_mode_active) ?
                          sweep_phase_increment :
                          tone_inc_for_mode(mode_sel_active, source_external_active));
                     pending_sample <= sine_sample(tone_phase);
@@ -1577,7 +1566,7 @@ module interpolation_filter_tft_core #(
             da_clk <= dac_clk_pending;
             dac_clk_pending <= 1'b0;
 
-            if (FREQUENCY_SWEEP_ENABLE) begin
+            if (sweep_mode_active) begin
                 da_data <= 8'd128;
                 da_clk <= 1'b0;
                 fifo_wr_ptr <= {FIFO_ADDR_BITS{1'b0}};
@@ -1738,7 +1727,7 @@ module interpolation_filter_tft_core #(
                 pixel_rgb = C_WHITE;
             if (text_pixel1(tft_x, tft_y, 9'd58, 9'd222, 3'd6, mode_sel_active, 1'b1))
                 pixel_rgb = C_WHITE;
-            if (FREQUENCY_SWEEP_ENABLE &&
+            if (sweep_mode_active &&
                 sweep_index_pixel2(tft_x, tft_y, 9'd58, 9'd270, sweep_index_active))
                 pixel_rgb = C_YELLOW;
             if ((tft_x >= 9'd82) && (tft_x <= 9'd96) && (tft_y >= 9'd238) && (tft_y <= 9'd247))

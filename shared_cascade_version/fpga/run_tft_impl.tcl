@@ -1,12 +1,5 @@
 set_param general.maxThreads 1
 
-set FREQUENCY_SWEEP 0
-foreach arg $argv {
-    if {$arg eq "FREQUENCY_SWEEP=1" || $arg eq "FREQUENCY_SWEEP"} {
-        set FREQUENCY_SWEEP 1
-    }
-}
-
 set script_file [string map {\\ /} [info script]]
 set origin_dir [file normalize [file dirname $script_file]]
 set version_dir [file normalize [file join $origin_dir ..]]
@@ -19,18 +12,10 @@ read_verilog [list [file join $version_dir rtl rgmii_tx.v]]
 read_verilog [list [file join $origin_dir top_module_tft.v]]
 read_xdc [list [file join $origin_dir board_tft.xdc]]
 
-if {$FREQUENCY_SWEEP} {
-    set report_name "tft_frequency_sweep"
-    set checkpoint_name "shared_cascade_tft_frequency_sweep_routed.dcp"
-    set bit_name "shared_cascade_tft_frequency_sweep.bit"
-    synth_design -top interpolation_filter_tft_top -part xc7a35tfgg484-2 \
-        -generic FREQUENCY_SWEEP_ENABLE=1
-} else {
-    set report_name "tft_top"
-    set checkpoint_name "interpolation_filter_tft_top_routed.dcp"
-    set bit_name "shared_cascade_tft_top.bit"
-    synth_design -top interpolation_filter_tft_top -part xc7a35tfgg484-2
-}
+set report_name "tft_top"
+set checkpoint_name "interpolation_filter_tft_top_routed.dcp"
+set bit_name "shared_cascade_tft_top.bit"
+synth_design -top interpolation_filter_tft_top -part xc7a35tfgg484-2
 
 # The packetizer treats the 50 MHz capture side and 125 MHz GMII side as
 # asynchronous domains. Data banks remain stable until a synchronized toggle

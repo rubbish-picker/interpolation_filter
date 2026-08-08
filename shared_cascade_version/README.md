@@ -83,13 +83,10 @@ The repository-root PowerShell entry point for this branch is:
 
 `program` always stops for manual board power-on before opening the JTAG target.
 
-The automatic 64-point Ethernet sweep is a separate bitstream. It traverses
-all six modes, streams 24-bit FIR input and output, and holds AD9708 at midpoint:
-
-```powershell
-.\national_final_workflow.ps1 sweep-build
-.\national_final_workflow.ps1 sweep-program
-```
+The TFT image is a unified runtime-switchable bitstream. It boots in normal
+TFT/DAC/Ethernet mode. The rightmost key on the second matrix-keypad row toggles
+the automatic six-mode 64-point Ethernet sweep. During a sweep AD9708 is held
+at midpoint; pressing the same key restores the previous normal mode and source.
 
 See `ethernet/README.md` for cabling, UDP, dashboard, and sweep operation.
 
@@ -111,5 +108,6 @@ DAC/external-display page after reset (`DAC_OUTPUT_ON_BOOT = 1`).
   reuse for both 44.1 kHz and 48 kHz mode groups.
 - Worst real-time case: 48 kHz/128x, 969 of 1041 clocks, 72 clocks of margin.
 - FIR core: 765 LUT, 1785 FF, 1 DSP48E1, and 1 RAMB18.
-- TFT/DAC top: routed WNS 4.123 ns at 50 MHz, zero routing errors.
+- Unified TFT/DAC/Ethernet top: 5061 LUT, 7123 FF, 2 DSP48E1, and 4 RAMB18;
+  routed WNS 0.401 ns, WHS 0.056 ns, and zero routing errors.
 - External AD/DA top: routed WNS 5.867 ns at 50 MHz, zero routing errors.

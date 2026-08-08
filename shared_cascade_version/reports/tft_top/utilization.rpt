@@ -1,7 +1,7 @@
 Copyright 1986-2018 Xilinx, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2018.1 (win64) Build 2188600 Wed Apr  4 18:40:38 MDT 2018
-| Date         : Sat Aug  8 14:39:05 2026
+| Date         : Sat Aug  8 15:36:09 2026
 | Host         : uid109 running 64-bit major release  (build 9200)
 | Command      : report_utilization -file C:/Users/27940/Desktop/math/interpolation_filter/shared_cascade_version/reports/tft_top/utilization.rpt
 | Design       : interpolation_filter_tft_top
@@ -31,14 +31,14 @@ Table of Contents
 +-------------------------+------+-------+-----------+-------+
 |        Site Type        | Used | Fixed | Available | Util% |
 +-------------------------+------+-------+-----------+-------+
-| Slice LUTs              | 4931 |     0 |     20800 | 23.71 |
-|   LUT as Logic          | 4931 |     0 |     20800 | 23.71 |
+| Slice LUTs              | 5061 |     0 |     20800 | 24.33 |
+|   LUT as Logic          | 5061 |     0 |     20800 | 24.33 |
 |   LUT as Memory         |    0 |     0 |      9600 |  0.00 |
-| Slice Registers         | 6945 |     0 |     41600 | 16.69 |
-|   Register as Flip Flop | 6945 |     0 |     41600 | 16.69 |
+| Slice Registers         | 7123 |     0 |     41600 | 17.12 |
+|   Register as Flip Flop | 7123 |     0 |     41600 | 17.12 |
 |   Register as Latch     |    0 |     0 |     41600 |  0.00 |
-| F7 Muxes                |  462 |     0 |     16300 |  2.83 |
-| F8 Muxes                |  168 |     0 |      8150 |  2.06 |
+| F7 Muxes                |  491 |     0 |     16300 |  3.01 |
+| F8 Muxes                |  206 |     0 |      8150 |  2.53 |
 +-------------------------+------+-------+-----------+-------+
 
 
@@ -56,8 +56,8 @@ Table of Contents
 | 0     |          Yes |           - |            - |
 | 0     |          Yes |           - |          Set |
 | 0     |          Yes |           - |        Reset |
-| 65    |          Yes |         Set |            - |
-| 6880  |          Yes |       Reset |            - |
+| 117   |          Yes |         Set |            - |
+| 7006  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
 
 
@@ -67,21 +67,21 @@ Table of Contents
 +-------------------------------------------+------+-------+-----------+-------+
 |                 Site Type                 | Used | Fixed | Available | Util% |
 +-------------------------------------------+------+-------+-----------+-------+
-| Slice                                     | 2637 |     0 |      8150 | 32.36 |
-|   SLICEL                                  | 1946 |     0 |           |       |
-|   SLICEM                                  |  691 |     0 |           |       |
-| LUT as Logic                              | 4931 |     0 |     20800 | 23.71 |
+| Slice                                     | 2756 |     0 |      8150 | 33.82 |
+|   SLICEL                                  | 2038 |     0 |           |       |
+|   SLICEM                                  |  718 |     0 |           |       |
+| LUT as Logic                              | 5061 |     0 |     20800 | 24.33 |
 |   using O5 output only                    |    8 |       |           |       |
-|   using O6 output only                    | 4241 |       |           |       |
-|   using O5 and O6                         |  682 |       |           |       |
+|   using O6 output only                    | 4300 |       |           |       |
+|   using O5 and O6                         |  753 |       |           |       |
 | LUT as Memory                             |    0 |     0 |      9600 |  0.00 |
 |   LUT as Distributed RAM                  |    0 |     0 |           |       |
 |   LUT as Shift Register                   |    0 |     0 |           |       |
-| LUT Flip Flop Pairs                       | 1148 |     0 |     20800 |  5.52 |
-|   fully used LUT-FF pairs                 |  126 |       |           |       |
-|   LUT-FF pairs with one unused LUT output |  876 |       |           |       |
-|   LUT-FF pairs with one unused Flip Flop  |  995 |       |           |       |
-| Unique Control Sets                       |  324 |       |           |       |
+| LUT Flip Flop Pairs                       | 1149 |     0 |     20800 |  5.52 |
+|   fully used LUT-FF pairs                 |  184 |       |           |       |
+|   LUT-FF pairs with one unused LUT output |  839 |       |           |       |
+|   LUT-FF pairs with one unused Flip Flop  |  947 |       |           |       |
+| Unique Control Sets                       |  328 |       |           |       |
 +-------------------------------------------+------+-------+-----------+-------+
 * Note: Review the Control Sets Report for more information regarding control sets.
 
@@ -179,17 +179,17 @@ Table of Contents
 +------------+------+---------------------+
 |  Ref Name  | Used | Functional Category |
 +------------+------+---------------------+
-| FDRE       | 6880 |        Flop & Latch |
-| LUT6       | 2791 |                 LUT |
-| LUT5       |  844 |                 LUT |
-| LUT4       |  734 |                 LUT |
-| LUT3       |  622 |                 LUT |
-| LUT2       |  556 |                 LUT |
-| MUXF7      |  462 |               MuxFx |
-| CARRY4     |  430 |          CarryLogic |
-| MUXF8      |  168 |               MuxFx |
-| LUT1       |   66 |                 LUT |
-| FDSE       |   65 |        Flop & Latch |
+| FDRE       | 7006 |        Flop & Latch |
+| LUT6       | 2998 |                 LUT |
+| LUT5       |  797 |                 LUT |
+| LUT3       |  688 |                 LUT |
+| LUT4       |  684 |                 LUT |
+| LUT2       |  579 |                 LUT |
+| MUXF7      |  491 |               MuxFx |
+| CARRY4     |  439 |          CarryLogic |
+| MUXF8      |  206 |               MuxFx |
+| FDSE       |  117 |        Flop & Latch |
+| LUT1       |   68 |                 LUT |
 | OBUF       |   45 |                  IO |
 | ODDR       |    6 |                  IO |
 | IBUF       |    6 |                  IO |

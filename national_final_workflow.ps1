@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("help", "sim", "core-reports", "build", "board-reports", "detect", "program", "rebuild-program", "sweep-build", "sweep-program", "sweep-rebuild-program", "dashboard")]
+    [ValidateSet("help", "sim", "core-reports", "build", "board-reports", "detect", "program", "rebuild-program", "dashboard")]
     [string]$Action = "help"
 )
 
@@ -9,7 +9,6 @@ $ErrorActionPreference = "Stop"
 $versionDir = Join-Path $PSScriptRoot "shared_cascade_version"
 $fpgaDir = Join-Path $versionDir "fpga"
 $bit = Join-Path $fpgaDir "shared_cascade_tft_top.bit"
-$sweepBit = Join-Path $fpgaDir "shared_cascade_tft_frequency_sweep.bit"
 
 function Show-Bitstream {
     param([Parameter(Mandatory = $true)][string]$BitPath)
@@ -81,23 +80,6 @@ switch ($Action) {
         Wait-ForBoardPower
         Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "program_tft_bit.tcl")
     }
-    "sweep-build" {
-        Write-Step "Build shared-cascade automatic Ethernet sweep bitstream"
-        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "run_tft_impl.tcl") -TclArguments @("FREQUENCY_SWEEP=1")
-        Show-Bitstream -BitPath $sweepBit
-    }
-    "sweep-program" {
-        Show-Bitstream -BitPath $sweepBit
-        Wait-ForBoardPower
-        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "program_tft_frequency_sweep_bit.tcl")
-    }
-    "sweep-rebuild-program" {
-        Write-Step "Build shared-cascade automatic Ethernet sweep bitstream"
-        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "run_tft_impl.tcl") -TclArguments @("FREQUENCY_SWEEP=1")
-        Show-Bitstream -BitPath $sweepBit
-        Wait-ForBoardPower
-        Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "program_tft_frequency_sweep_bit.tcl")
-    }
     "dashboard" {
         $python = Resolve-Executable -Name "python.exe" -EnvironmentVariable "PYTHON_EXE" -Candidates @(
             "D:\python\python.exe"
@@ -122,12 +104,6 @@ switch ($Action) {
         Write-Host "      Wait for manual power-on, then program the existing bitstream."
         Write-Host "  .\national_final_workflow.ps1 rebuild-program"
         Write-Host "      Rebuild, wait for manual power-on, and program."
-        Write-Host "  .\national_final_workflow.ps1 sweep-build"
-        Write-Host "      Build the six-mode 64-point Ethernet sweep bitstream."
-        Write-Host "  .\national_final_workflow.ps1 sweep-program"
-        Write-Host "      Program the existing sweep bitstream."
-        Write-Host "  .\national_final_workflow.ps1 sweep-rebuild-program"
-        Write-Host "      Rebuild and program the sweep bitstream."
         Write-Host "  .\national_final_workflow.ps1 dashboard"
         Write-Host "      Receive UDP telemetry and open the local dashboard."
     }

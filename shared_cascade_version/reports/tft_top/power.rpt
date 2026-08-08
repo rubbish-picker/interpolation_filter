@@ -1,7 +1,7 @@
 Copyright 1986-2018 Xilinx, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version     : Vivado v.2018.1 (win64) Build 2188600 Wed Apr  4 18:40:38 MDT 2018
-| Date             : Sat Aug  8 14:39:12 2026
+| Date             : Sat Aug  8 15:36:13 2026
 | Host             : uid109 running 64-bit major release  (build 9200)
 | Command          : report_power -file C:/Users/27940/Desktop/math/interpolation_filter/shared_cascade_version/reports/tft_top/power.rpt
 | Design           : interpolation_filter_tft_top
@@ -30,10 +30,10 @@ Table of Contents
 ----------
 
 +--------------------------+--------------+
-| Total On-Chip Power (W)  | 0.303        |
+| Total On-Chip Power (W)  | 0.302        |
 | Design Power Budget (W)  | Unspecified* |
 | Power Budget Margin (W)  | NA           |
-| Dynamic (W)              | 0.231        |
+| Dynamic (W)              | 0.230        |
 | Device Static (W)        | 0.072        |
 | Effective TJA (C/W)      | 2.8          |
 | Max Ambient (C)          | 84.1         |
@@ -53,19 +53,19 @@ Table of Contents
 | On-Chip        | Power (W) | Used     | Available | Utilization (%) |
 +----------------+-----------+----------+-----------+-----------------+
 | Clocks         |     0.011 |        7 |       --- |             --- |
-| Slice Logic    |     0.003 |    13638 |       --- |             --- |
-|   LUT as Logic |     0.003 |     4931 |     20800 |           23.71 |
-|   CARRY4       |    <0.001 |      430 |      8150 |            5.28 |
-|   Register     |    <0.001 |     6945 |     41600 |           16.69 |
-|   F7/F8 Muxes  |    <0.001 |      630 |     32600 |            1.93 |
+| Slice Logic    |     0.003 |    14093 |       --- |             --- |
+|   LUT as Logic |     0.002 |     5061 |     20800 |           24.33 |
+|   CARRY4       |    <0.001 |      439 |      8150 |            5.39 |
+|   Register     |    <0.001 |     7123 |     41600 |           17.12 |
+|   F7/F8 Muxes  |    <0.001 |      697 |     32600 |            2.14 |
 |   Others       |     0.000 |       20 |       --- |             --- |
-| Signals        |     0.004 |    10986 |       --- |             --- |
+| Signals        |     0.003 |    11236 |       --- |             --- |
 | Block RAM      |     0.005 |        2 |        50 |            4.00 |
 | MMCM           |     0.106 |        1 |         5 |           20.00 |
 | DSPs           |    <0.001 |        2 |        90 |            2.22 |
 | I/O            |     0.102 |       51 |       250 |           20.40 |
 | Static Power   |     0.072 |          |           |                 |
-| Total          |     0.303 |          |           |                 |
+| Total          |     0.302 |          |           |                 |
 +----------------+-----------+----------+-----------+-----------------+
 
 
@@ -75,7 +75,7 @@ Table of Contents
 +-----------+-------------+-----------+-------------+------------+
 | Source    | Voltage (V) | Total (A) | Dynamic (A) | Static (A) |
 +-----------+-------------+-----------+-------------+------------+
-| Vccint    |       1.000 |     0.034 |       0.025 |      0.010 |
+| Vccint    |       1.000 |     0.034 |       0.024 |      0.010 |
 | Vccaux    |       1.800 |     0.073 |       0.060 |      0.013 |
 | Vcco33    |       3.300 |     0.031 |       0.030 |      0.001 |
 | Vcco25    |       2.500 |     0.000 |       0.000 |      0.000 |
@@ -148,8 +148,8 @@ Table of Contents
 +------------------------------+-----------+
 | Name                         | Power (W) |
 +------------------------------+-----------+
-| interpolation_filter_tft_top |     0.231 |
-|   u_core                     |     0.010 |
+| interpolation_filter_tft_top |     0.230 |
+|   u_core                     |     0.009 |
 |     u_fir                    |     0.004 |
 |       u_coeff_rom            |    <0.001 |
 |     u_tft                    |    <0.001 |
