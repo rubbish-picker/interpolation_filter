@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 from __future__ import annotations
 
 import argparse
@@ -115,20 +116,19 @@ class Plot{
 const plots={inputWave:new Plot("inputWave",colors.input),outputWave:new Plot("outputWave",colors.output),inputFft:new Plot("inputFft",colors.input),outputFft:new Plot("outputFft",colors.output),gain:new Plot("gainChart",colors.gain),phase:new Plot("phaseChart",colors.phase)};
 function buildModes(statuses){const root=document.getElementById("modeTabs");root.innerHTML="";statuses.forEach((s,i)=>{const b=document.createElement("button");b.className="mode"+(i===selectedMode?" active":"")+(s.live?" live-mode":"");b.innerHTML=`<strong>${modeLabels[i]}</strong><span>${s.response_points}/64 点 · ${s.live?"采集中":"已缓存"}</span>`;b.onclick=()=>{selectedMode=i;refresh()};root.appendChild(b)})}
 function series(rows,x="x",y="y"){return (rows||[]).map(d=>({x:d[x],y:d[y]}))}
-function windowWave(rows,toneHz){if(!rows?.length||waveWindow==="full")return rows||[];const first=rows[0].time_ms,last=rows[rows.length-1].time_ms,span=Math.max(0,last-first),minimumPoints=waveWindow==="short"?60:180,cycles=waveWindow==="short"?2:8,cycleSpan=toneHz>0?cycles*1000/toneHz:span,wanted=Math.max(cycleSpan,span*Math.min(1,minimumPoints/Math.max(1,rows.length)));return rows.filter(d=>d.time_ms>=last-wanted)}
 function niceLimit(data){const peak=Math.max(0,...data.map(d=>Math.abs(d.y)));if(!isFinite(peak)||peak===0)return 1;const raw=Math.min(1,peak*1.12),power=Math.pow(10,Math.floor(Math.log10(raw))),scaled=raw/power,nice=scaled<=1?1:scaled<=2?2:scaled<=5?5:10;return Math.min(1,nice*power)}
 function scaledLimit(data,channel){return Math.max(1e-6,Math.min(1,niceLimit(data)/waveZoom[channel]))}
 function render(s){lastState=s;document.getElementById("liveDot").classList.toggle("on",s.live);document.getElementById("liveText").textContent=s.live?"UDP 实时":"等待 UDP";buildModes(s.modes);document.getElementById("tone").textContent=s.tone_hz?fmtHz(s.tone_hz):"--";document.getElementById("point").textContent=s.sweep_point<64?`F${String(s.sweep_point).padStart(2,"0")}`:"固定频率";document.getElementById("inputRate").textContent=fmtHz(s.input.rate_hz);document.getElementById("outputRate").textContent=fmtHz(s.output.rate_hz);document.getElementById("outputPhysical").textContent=`物理 ${fmtHz(s.output.physical_rate_hz)}`;document.getElementById("inputLevel").textContent=s.input.level_dbfs==null?"--":s.input.level_dbfs.toFixed(2);document.getElementById("outputLevel").textContent=s.output.level_dbfs==null?"--":s.output.level_dbfs.toFixed(2);document.getElementById("progress").textContent=`${s.response.length} / 64`;document.getElementById("sweepState").textContent=s.sweep?"自动扫频":"实时观测";const totalLoss=s.lost_packets+s.input.lost_samples+s.output.lost_samples+s.input.hardware_dropped+s.output.hardware_dropped;document.getElementById("loss").textContent=totalLoss?fmtNum(totalLoss):"无丢失";document.getElementById("loss").classList.toggle("bad",!!totalLoss);document.getElementById("packets").textContent=`${fmtNum(s.packets)} 包`;
-  const inputRows=windowWave(s.input.waveform,s.tone_hz),outputRows=windowWave(s.output.waveform,s.tone_hz),inputWave=series(inputRows,"time_ms","value_fs"),outputWave=series(outputRows,"time_ms","value_fs"),inputLimit=scaledLimit(inputWave,"input"),outputLimit=scaledLimit(outputWave,"output"),inputDuration=inputRows.length>1?inputRows[inputRows.length-1].time_ms-inputRows[0].time_ms:0,outputDuration=outputRows.length>1?outputRows[outputRows.length-1].time_ms-outputRows[0].time_ms:0;
-  document.getElementById("inputWaveMeta").textContent=`${inputRows.length} 点 · ${inputDuration.toFixed(2)} ms · ±${fmtFs(inputLimit)} FS`;document.getElementById("outputWaveMeta").textContent=`${outputRows.length} 点 · ${outputDuration.toFixed(2)} ms · ±${fmtFs(outputLimit)} FS`;document.getElementById("inputFftMeta").textContent=s.input.fft_resolution_hz?`${s.input.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.input.peak_hz)}`:"";document.getElementById("outputFftMeta").textContent=s.output.fft_resolution_hz?`${s.output.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.output.peak_hz)}`:"";document.getElementById("gainMeta").textContent=`${s.response.length} 个有效点`;document.getElementById("phaseMeta").textContent=`共同 50 MHz 时间基准`;
+  const inputRows=s.input.waveform||[],outputRows=s.output.waveform||[],inputWave=series(inputRows,"time_ms","value_fs"),outputWave=series(outputRows,"time_ms","value_fs"),inputLimit=scaledLimit(inputWave,"input"),outputLimit=scaledLimit(outputWave,"output"),inputDuration=inputRows.length>1?inputRows[inputRows.length-1].time_ms-inputRows[0].time_ms:0,outputDuration=outputRows.length>1?outputRows[outputRows.length-1].time_ms-outputRows[0].time_ms:0;
+  document.getElementById("inputWaveMeta").textContent=`${inputRows.length} 点 · ${inputDuration.toFixed(2)} ms · ${s.input.waveform_kind} · ±${fmtFs(inputLimit)} FS`;document.getElementById("outputWaveMeta").textContent=`${outputRows.length} 点 · ${outputDuration.toFixed(2)} ms · ${s.output.waveform_kind} · ±${fmtFs(outputLimit)} FS`;document.getElementById("inputFftMeta").textContent=s.input.fft_resolution_hz?`${s.input.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.input.peak_hz)}`:"";document.getElementById("outputFftMeta").textContent=s.output.fft_resolution_hz?`${s.output.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.output.peak_hz)}`:"";document.getElementById("gainMeta").textContent=`${s.response.length} 个有效点`;document.getElementById("phaseMeta").textContent=`共同 50 MHz 时间基准`;
   const waveBase={xlabel:"时间 / ms",ylabel:"幅值 / FS",xfmt:v=>v.toFixed(v<10?2:1),yfmt:v=>Math.abs(v)<.01?v.toExponential(1):v.toFixed(2),tip:d=>`${d.x.toFixed(3)} ms · ${d.y.toFixed(5)} FS`,marks:true};plots.inputWave.set(inputWave,{...waveBase,ymin:-inputLimit,ymax:inputLimit});plots.outputWave.set(outputWave,{...waveBase,ymin:-outputLimit,ymax:outputLimit});
   const fftOpts={xmin:0,ymin:-140,ymax:0,xlabel:"频率 / Hz",ylabel:"幅度 / dBFS",xfmt:fmtHz,yfmt:v=>v.toFixed(0),tip:d=>`${fmtHz(d.x)} · ${d.y.toFixed(2)} dBFS`,padding:{l:66,r:22,t:16,b:58}};plots.inputFft.set(series(s.input.spectrum,"frequency_hz","dbfs"),fftOpts);plots.outputFft.set(series(s.output.spectrum,"frequency_hz","dbfs"),fftOpts);
   const gain=series(s.response,"frequency_hz","gain_db"),phase=series(s.response,"frequency_hz","phase_deg");const bodeBase={logx:true,marks:true,xlabel:"频率 / Hz",xfmt:fmtHz};plots.gain.set(gain,{...bodeBase,ylabel:"增益 / dB",yfmt:v=>v.toFixed(2),tip:d=>`${fmtHz(d.x)} · ${d.y.toFixed(4)} dB`});plots.phase.set(phase,{...bodeBase,ylabel:"相位 / °",yfmt:v=>v.toFixed(0),tip:d=>`${fmtHz(d.x)} · ${d.y.toFixed(2)}°`});
 }
-async function refresh(){try{const r=await fetch(`/api/state?mode=${selectedMode}&fft=${fftView}`,{cache:"no-store"});if(r.ok)render(await r.json())}catch(e){}}
+async function refresh(){try{const r=await fetch(`/api/state?mode=${selectedMode}&fft=${fftView}&wave=${waveWindow}`,{cache:"no-store"});if(r.ok)render(await r.json())}catch(e){}}
 async function poll(){await refresh();setTimeout(poll,500)}
 document.getElementById("fftBase").onclick=()=>{fftView="baseband";document.getElementById("fftBase").classList.add("selected");document.getElementById("fftFull").classList.remove("selected");refresh()};document.getElementById("fftFull").onclick=()=>{fftView="full";document.getElementById("fftFull").classList.add("selected");document.getElementById("fftBase").classList.remove("selected");refresh()};document.getElementById("clearSweep").onclick=async()=>{await fetch("/api/reset",{method:"POST"});refresh()};addEventListener("resize",()=>{if(lastState)render(lastState)});poll();
-function setWaveWindow(value){waveWindow=value;["short","medium","full"].forEach(name=>document.getElementById("wave"+name[0].toUpperCase()+name.slice(1)).classList.toggle("selected",name===value));if(lastState)render(lastState)}
+function setWaveWindow(value){waveWindow=value;["short","medium","full"].forEach(name=>document.getElementById("wave"+name[0].toUpperCase()+name.slice(1)).classList.toggle("selected",name===value));refresh()}
 function setWaveZoom(channel,value){waveZoom[channel]=Math.max(.25,Math.min(16,value));document.getElementById(channel+"ZoomAuto").classList.toggle("selected",waveZoom[channel]===1);if(lastState)render(lastState)}
 document.getElementById("waveShort").onclick=()=>setWaveWindow("short");document.getElementById("waveMedium").onclick=()=>setWaveWindow("medium");document.getElementById("waveFull").onclick=()=>setWaveWindow("full");
 ["input","output"].forEach(channel=>{document.getElementById(channel+"ZoomOut").onclick=()=>setWaveZoom(channel,waveZoom[channel]/2);document.getElementById(channel+"ZoomAuto").onclick=()=>setWaveZoom(channel,1);document.getElementById(channel+"ZoomIn").onclick=()=>setWaveZoom(channel,waveZoom[channel]*2)});
@@ -299,12 +299,31 @@ def decode_signed24(sample_bytes: bytes) -> np.ndarray:
     return np.where(values & 0x800000, values - 0x1000000, values).astype(np.int32)
 
 
-def waveform_rows(values: np.ndarray, rate_hz: int, max_rows: int = 900) -> tuple[list[dict[str, float]], float]:
+def waveform_window_count(rate_hz: int, tone_hz: int, wave_view: str) -> int:
+    period = rate_hz / max(tone_hz, 1)
+    if wave_view == "short":
+        return max(60, math.ceil(period * 2))
+    if wave_view == "medium":
+        return max(180, math.ceil(period * 8))
+    return max(4096, math.ceil(period * 3))
+
+
+def waveform_rows(
+    values: np.ndarray,
+    rate_hz: int,
+    *,
+    envelope: bool,
+    max_rows: int = 900,
+) -> tuple[list[dict[str, float]], float, str]:
     if not len(values) or rate_hz <= 0:
-        return [], 0.0
+        return [], 0.0, ""
     duration_ms = len(values) * 1000.0 / rate_hz
     if len(values) <= max_rows:
         indices = np.arange(len(values))
+        kind = "原始采样"
+    elif not envelope:
+        indices = np.linspace(0, len(values) - 1, max_rows, dtype=np.int64)
+        kind = "等时抽样"
     else:
         edges = np.linspace(0, len(values), max_rows // 2 + 1, dtype=np.int64)
         selected: list[int] = []
@@ -314,6 +333,7 @@ def waveform_rows(values: np.ndarray, rate_hz: int, max_rows: int = 900) -> tupl
             chunk = values[start:end]
             selected.extend((start + int(np.argmin(chunk)), start + int(np.argmax(chunk))))
         indices = np.array(sorted(set(selected)), dtype=np.int64)
+        kind = "极值包络"
     rows = [
         {
             "time_ms": round(float(index * 1000.0 / rate_hz), 6),
@@ -321,7 +341,7 @@ def waveform_rows(values: np.ndarray, rate_hz: int, max_rows: int = 900) -> tupl
         }
         for index in indices
     ]
-    return rows, duration_ms
+    return rows, duration_ms, kind
 
 
 def spectrum_rows(values: np.ndarray, rate_hz: int, max_hz: float) -> tuple[list[dict[str, float]], float, float, float | None]:
@@ -489,7 +509,7 @@ class TelemetryState:
                 })
             self.demo_response[mode] = rows
 
-    def snapshot(self, selected_mode: int, fft_view: str) -> dict[str, object]:
+    def snapshot(self, selected_mode: int, fft_view: str, wave_view: str) -> dict[str, object]:
         selected_mode = max(0, min(5, selected_mode))
         with self.lock:
             now = time.monotonic()
@@ -500,10 +520,10 @@ class TelemetryState:
             output_rate = mode_state.output.rate_hz or (
                 OUTPUT_RATES[selected_mode] // 4 if selected_mode in (2, 5) else OUTPUT_RATES[selected_mode]
             )
-            input_period = max(1, input_rate // max(tone_hz, 1))
-            output_period = max(1, output_rate // max(tone_hz, 1))
-            input_values = mode_state.input.ring.last(min(mode_state.input.ring.count, max(4096, input_period * 3)))
-            output_values = mode_state.output.ring.last(min(mode_state.output.ring.count, max(4096, output_period * 3)))
+            input_wave_count = waveform_window_count(input_rate, tone_hz, wave_view)
+            output_wave_count = waveform_window_count(output_rate, tone_hz, wave_view)
+            input_values = mode_state.input.ring.last(min(mode_state.input.ring.count, input_wave_count))
+            output_values = mode_state.output.ring.last(min(mode_state.output.ring.count, output_wave_count))
             input_fft_values = mode_state.input.ring.last(min(mode_state.input.ring.count, 262_144))
             output_fft_values = mode_state.output.ring.last(min(mode_state.output.ring.count, 262_144))
             response_rows = []
@@ -559,8 +579,12 @@ class TelemetryState:
                 },
             }
 
-        input_wave, input_duration = waveform_rows(input_values, input_rate)
-        output_wave, output_duration = waveform_rows(output_values, output_rate)
+        input_wave, input_duration, input_wave_kind = waveform_rows(
+            input_values, input_rate, envelope=wave_view == "full"
+        )
+        output_wave, output_duration, output_wave_kind = waveform_rows(
+            output_values, output_rate, envelope=wave_view == "full"
+        )
         max_input_hz = input_rate / 2
         max_output_hz = min(25_000, output_rate / 2) if fft_view == "baseband" else output_rate / 2
         input_spectrum, input_resolution, input_peak_hz, input_peak_dbfs = spectrum_rows(
@@ -572,6 +596,7 @@ class TelemetryState:
         scalar["input"].update({
             "waveform": input_wave,
             "wave_duration_ms": input_duration,
+            "waveform_kind": input_wave_kind,
             "spectrum": input_spectrum,
             "fft_resolution_hz": input_resolution,
             "peak_hz": input_peak_hz,
@@ -580,6 +605,7 @@ class TelemetryState:
         scalar["output"].update({
             "waveform": output_wave,
             "wave_duration_ms": output_duration,
+            "waveform_kind": output_wave_kind,
             "spectrum": output_spectrum,
             "fft_resolution_hz": output_resolution,
             "peak_hz": output_peak_hz,
@@ -679,8 +705,11 @@ def make_handler(state: TelemetryState, logger: logging.Logger) -> type[BaseHTTP
                 fft_view = query.get("fft", ["baseband"])[0]
                 if fft_view not in ("baseband", "full"):
                     fft_view = "baseband"
+                wave_view = query.get("wave", ["short"])[0]
+                if wave_view not in ("short", "medium", "full"):
+                    wave_view = "short"
                 body = json.dumps(
-                    state.snapshot(selected_mode, fft_view),
+                    state.snapshot(selected_mode, fft_view, wave_view),
                     ensure_ascii=False,
                     separators=(",", ":"),
                 ).encode("utf-8")
