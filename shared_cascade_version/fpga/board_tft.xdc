@@ -27,7 +27,7 @@ set_property PACKAGE_PIN C17 [get_ports {da_data[7]}]
 set_property IOSTANDARD LVCMOS33 [get_ports da_clk]
 set_property IOSTANDARD LVCMOS33 [get_ports {da_data[*]}]
 
-## RTL8211EG transmit-only RGMII telemetry interface.
+## RTL8211EG 100 Mbit/s RGMII telemetry and computer-control interface.
 ## The platform IO table identifies each MAC signal by the Artix-7 pin
 ## function. The package pins below are the direct Vivado device-database
 ## mapping for those functions.
@@ -55,6 +55,17 @@ set_property DRIVE 8 [get_ports phy_mdc]
 set_property DRIVE 8 [get_ports rgmii_txc]
 set_property DRIVE 8 [get_ports rgmii_tx_ctl]
 set_property DRIVE 8 [get_ports {rgmii_txd[*]}]
+
+set_property PACKAGE_PIN D17 [get_ports rgmii_rxc]
+set_property PACKAGE_PIN C13 [get_ports rgmii_rx_ctl]
+set_property PACKAGE_PIN F13 [get_ports {rgmii_rxd[0]}]
+set_property PACKAGE_PIN G13 [get_ports {rgmii_rxd[1]}]
+set_property PACKAGE_PIN H13 [get_ports {rgmii_rxd[2]}]
+set_property PACKAGE_PIN H14 [get_ports {rgmii_rxd[3]}]
+set_property IOSTANDARD LVCMOS33 [get_ports rgmii_rxc]
+set_property IOSTANDARD LVCMOS33 [get_ports rgmii_rx_ctl]
+set_property IOSTANDARD LVCMOS33 [get_ports {rgmii_rxd[*]}]
+create_clock -period 40.000 -name rgmii_rx_clk [get_ports rgmii_rxc]
 
 ## User LED on function board.
 set_property PACKAGE_PIN U18 [get_ports led]

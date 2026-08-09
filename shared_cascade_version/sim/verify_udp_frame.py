@@ -26,7 +26,7 @@ def verify_wire_frame(wire_bytes: bytes, expected_packet_sequence: int) -> int:
     fcs = wire_bytes[-4:]
     assert len(frame) == 850, len(frame)
     assert fcs == struct.pack("<I", binascii.crc32(frame) & 0xFFFFFFFF)
-    assert frame[:6] == bytes.fromhex("6c 1f f7 ea c3 be")
+    assert frame[:6] == bytes.fromhex("ff ff ff ff ff ff")
     assert frame[6:12] == bytes.fromhex("02 49 46 49 52 02")
     assert frame[12:14] == bytes.fromhex("08 00")
 
@@ -35,7 +35,7 @@ def verify_wire_frame(wire_bytes: bytes, expected_packet_sequence: int) -> int:
     assert struct.unpack("!H", ip[2:4])[0] == 836
     assert ip[9] == 17
     assert ip[12:16] == bytes((169, 254, 100, 2))
-    assert ip[16:20] == bytes((169, 254, 106, 251))
+    assert ip[16:20] == bytes((255, 255, 255, 255))
 
     udp = frame[34:42]
     assert struct.unpack("!HHH", udp[:6]) == (4000, 4000, 816)

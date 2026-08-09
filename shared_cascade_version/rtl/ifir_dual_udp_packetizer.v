@@ -7,9 +7,9 @@
 module ifir_dual_udp_packetizer #(
     parameter integer DATA_BITS = 24,
     parameter integer SAMPLES_PER_PACKET = 256,
-    parameter [47:0] DESTINATION_MAC = 48'h6C1FF7EAC3BE,
+    parameter [47:0] DESTINATION_MAC = 48'hFFFFFFFFFFFF,
     parameter [31:0] SOURCE_IPV4 = 32'hA9FE6402,
-    parameter [31:0] DESTINATION_IPV4 = 32'hA9FE6AFB
+    parameter [31:0] DESTINATION_IPV4 = 32'hFFFFFFFF
 ) (
     input  wire                         capture_clk,
     input  wire                         tx_clk,

@@ -9,6 +9,8 @@ read_verilog [list [file join $version_dir rtl shared_cascade_interp_fir.v]]
 read_verilog [list [file join $version_dir rtl frequency_sweep_rom.v]]
 read_verilog [list [file join $version_dir rtl ifir_dual_udp_packetizer.v]]
 read_verilog [list [file join $version_dir rtl rgmii_tx.v]]
+read_verilog [list [file join $version_dir rtl rgmii_rx_100m.v]]
+read_verilog [list [file join $version_dir rtl ifir_udp_control_rx.v]]
 read_verilog [list [file join $version_dir rtl rtl8211e_mdio_init.v]]
 read_verilog [list [file join $origin_dir top_module_tft.v]]
 read_xdc [list [file join $origin_dir board_tft.xdc]]
@@ -23,7 +25,8 @@ synth_design -top interpolation_filter_tft_top -part xc7a35tfgg484-2
 # handshake acknowledges the complete packet.
 set_clock_groups -asynchronous \
     -group [get_clocks mmcm_clk50_raw] \
-    -group [get_clocks mmcm_clk25_raw]
+    -group [get_clocks mmcm_clk25_raw] \
+    -group [get_clocks rgmii_rx_clk]
 
 set report_dir [file join $version_dir reports $report_name]
 file mkdir $report_dir

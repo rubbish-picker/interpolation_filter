@@ -1,7 +1,7 @@
 Copyright 1986-2018 Xilinx, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version     : Vivado v.2018.1 (win64) Build 2188600 Wed Apr  4 18:40:38 MDT 2018
-| Date             : Sun Aug  9 02:35:28 2026
+| Date             : Sun Aug  9 16:12:03 2026
 | Host             : uid109 running 64-bit major release  (build 9200)
 | Command          : report_power -file C:/Users/27940/Desktop/math/interpolation_filter/shared_cascade_version/reports/tft_top/power.rpt
 | Design           : interpolation_filter_tft_top
@@ -30,14 +30,14 @@ Table of Contents
 ----------
 
 +--------------------------+--------------+
-| Total On-Chip Power (W)  | 0.194        |
+| Total On-Chip Power (W)  | 0.197        |
 | Design Power Budget (W)  | Unspecified* |
 | Power Budget Margin (W)  | NA           |
-| Dynamic (W)              | 0.122        |
+| Dynamic (W)              | 0.125        |
 | Device Static (W)        | 0.072        |
 | Effective TJA (C/W)      | 2.8          |
-| Max Ambient (C)          | 84.5         |
-| Junction Temperature (C) | 25.5         |
+| Max Ambient (C)          | 84.4         |
+| Junction Temperature (C) | 25.6         |
 | Confidence Level         | Low          |
 | Setting File             | ---          |
 | Simulation Activity File | ---          |
@@ -52,20 +52,20 @@ Table of Contents
 +----------------+-----------+----------+-----------+-----------------+
 | On-Chip        | Power (W) | Used     | Available | Utilization (%) |
 +----------------+-----------+----------+-----------+-----------------+
-| Clocks         |     0.007 |        6 |       --- |             --- |
-| Slice Logic    |     0.002 |    14477 |       --- |             --- |
-|   LUT as Logic |     0.001 |     5272 |     20800 |           25.35 |
-|   CARRY4       |    <0.001 |      447 |      8150 |            5.48 |
-|   Register     |    <0.001 |     7278 |     41600 |           17.50 |
-|   F7/F8 Muxes  |    <0.001 |      754 |     32600 |            2.31 |
-|   Others       |     0.000 |       24 |       --- |             --- |
-| Signals        |     0.002 |    11420 |       --- |             --- |
+| Clocks         |     0.008 |        7 |       --- |             --- |
+| Slice Logic    |     0.003 |    15705 |       --- |             --- |
+|   LUT as Logic |     0.002 |     5644 |     20800 |           27.13 |
+|   CARRY4       |    <0.001 |      457 |      8150 |            5.61 |
+|   Register     |    <0.001 |     7972 |     41600 |           19.16 |
+|   F7/F8 Muxes  |    <0.001 |      797 |     32600 |            2.44 |
+|   Others       |     0.000 |       28 |       --- |             --- |
+| Signals        |     0.004 |    12618 |       --- |             --- |
 | Block RAM      |     0.001 |        2 |        50 |            4.00 |
 | MMCM           |     0.105 |        1 |         5 |           20.00 |
-| DSPs           |    <0.001 |        2 |        90 |            2.22 |
-| I/O            |     0.005 |       53 |       250 |           21.20 |
+| DSPs           |    <0.001 |        5 |        90 |            5.56 |
+| I/O            |     0.005 |       59 |       250 |           23.60 |
 | Static Power   |     0.072 |          |           |                 |
-| Total          |     0.194 |          |           |                 |
+| Total          |     0.197 |          |           |                 |
 +----------------+-----------+----------+-----------+-----------------+
 
 
@@ -75,7 +75,7 @@ Table of Contents
 +-----------+-------------+-----------+-------------+------------+
 | Source    | Voltage (V) | Total (A) | Dynamic (A) | Static (A) |
 +-----------+-------------+-----------+-------------+------------+
-| Vccint    |       1.000 |     0.022 |       0.012 |      0.010 |
+| Vccint    |       1.000 |     0.026 |       0.016 |      0.010 |
 | Vccaux    |       1.800 |     0.071 |       0.058 |      0.013 |
 | Vcco33    |       3.300 |     0.002 |       0.001 |      0.001 |
 | Vcco25    |       2.500 |     0.000 |       0.000 |      0.000 |
@@ -135,6 +135,7 @@ Table of Contents
 | mmcm_clk25_raw | mmcm_clk25_raw |            40.0 |
 | mmcm_clk50_raw | mmcm_clk50_raw |            20.0 |
 | mmcm_clkfb_raw | mmcm_clkfb_raw |            50.0 |
+| rgmii_rx_clk   | rgmii_rxc      |            40.0 |
 +----------------+----------------+-----------------+
 
 
@@ -147,15 +148,17 @@ Table of Contents
 +------------------------------+-----------+
 | Name                         | Power (W) |
 +------------------------------+-----------+
-| interpolation_filter_tft_top |     0.122 |
+| interpolation_filter_tft_top |     0.125 |
 |   phy_mdio_IOBUF_inst        |     0.000 |
-|   u_core                     |     0.010 |
-|     u_fir                    |     0.004 |
+|   u_core                     |     0.013 |
+|     u_fir                    |     0.005 |
 |       u_coeff_rom            |    <0.001 |
 |     u_tft                    |    <0.001 |
 |   u_phy_init                 |    <0.001 |
 |     u_mdio_master            |    <0.001 |
+|   u_rgmii_rx                 |    <0.001 |
 |   u_rgmii_tx                 |    <0.001 |
+|   u_udp_control_rx           |    <0.001 |
 |   u_udp_packetizer           |     0.002 |
 +------------------------------+-----------+
 

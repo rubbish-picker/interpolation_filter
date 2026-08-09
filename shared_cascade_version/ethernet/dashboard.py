@@ -34,8 +34,13 @@ MODE_LABELS = (
     "48 kHz x8",
     "48 kHz x128",
 )
+INTERPOLATION_RATIOS = (4, 8, 128, 4, 8, 128)
 INPUT_RATES = (44_100, 44_100, 44_100, 48_000, 48_000, 48_000)
 OUTPUT_RATES = (176_400, 352_800, 5_644_800, 192_000, 384_000, 6_144_000)
+CONTROL_MAGIC = b"IFCT"
+CONTROL_VERSION = 1
+CONTROL_PORT = 4001
+CONTROL_WAVEFORMS = {"sine": 0, "triangle": 1, "square": 2}
 SWEEP_FREQUENCIES = (
     10, 11, 13, 14, 16, 18, 21, 23, 26, 30, 33, 38, 43, 48, 54, 61,
     69, 78, 88, 99, 112, 126, 142, 160, 181, 204, 230, 260, 293, 331,
@@ -60,7 +65,8 @@ h1{font-size:20px;font-weight:600;margin:0;letter-spacing:0}.live{display:flex;a
 main{max-width:1540px;margin:0 auto;padding:14px 18px 24px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.mode-tabs{display:grid;grid-template-columns:repeat(6,minmax(128px,1fr));gap:6px;flex:1}
 .mode{min-height:42px;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:4px;padding:5px 9px;text-align:left;cursor:pointer}.mode strong,.mode span{display:block}.mode strong{font-size:12px;font-weight:600;color:var(--ink)}.mode span{font-size:11px;margin-top:1px}.mode.active{border-color:var(--output);box-shadow:inset 0 -3px 0 var(--output)}.mode.live-mode span{color:var(--input)}
 .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.segment{display:flex;border:1px solid #aeb9c1;border-radius:4px;overflow:hidden}.segment button{border:0;border-right:1px solid #aeb9c1;border-radius:0}.segment button:last-child{border-right:0}
-button{height:32px;border:1px solid #aeb9c1;background:#fff;color:var(--ink);border-radius:4px;padding:0 11px;cursor:pointer;font:inherit}button:hover{border-color:var(--output);color:var(--output)}button.selected{background:var(--header);color:#fff}
+button{height:32px;border:1px solid #aeb9c1;background:#fff;color:var(--ink);border-radius:4px;padding:0 11px;cursor:pointer;font:inherit}button:hover{border-color:var(--output);color:var(--output)}button.selected{background:var(--header);color:#fff}.control-open-button{border-color:var(--input);background:var(--input);color:#fff;font-weight:600}.control-open-button:hover{background:#066d4e;color:#fff}
+.control-panel{display:none;align-items:end;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:-2px 0 12px}.control-panel.open{display:flex}.control-field{display:grid;gap:3px}.control-field label{font-size:11px;color:var(--muted)}.control-field select,.control-field input{height:32px;border:1px solid #aeb9c1;border-radius:4px;background:#fff;color:var(--ink);padding:0 9px;font:inherit}.control-field input{width:118px}.control-actions{display:flex;gap:7px}.control-status{font-size:12px;color:var(--muted);margin-left:auto;align-self:center}.control-status.active{color:var(--input);font-weight:600}
 .metrics{display:grid;grid-template-columns:repeat(7,minmax(105px,1fr));background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:12px}.metric{min-height:67px;padding:10px 12px;border-right:1px solid var(--line)}.metric:last-child{border-right:0}.label{font-size:11px;color:var(--muted);margin-bottom:4px}.value{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.sub{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-width:0}.panel.wide{grid-column:1/-1}.panel-head{min-height:43px;display:flex;align-items:center;justify-content:space-between;padding:5px 10px 5px 12px;border-bottom:1px solid var(--line);gap:10px}.panel-heading{display:flex;align-items:baseline;gap:10px;min-width:0}h2{font-size:13px;font-weight:600;margin:0;white-space:nowrap}.panel-meta{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wave-scale{display:flex;align-items:center;border:1px solid #c2cbd1;border-radius:4px;overflow:hidden;flex:0 0 auto}.wave-scale button{width:31px;height:27px;border:0;border-right:1px solid #c2cbd1;border-radius:0;padding:0;font-size:15px}.wave-scale button:last-child{border-right:0}.wave-scale .auto-scale{width:43px;font-size:11px}
 canvas{display:block;width:100%;height:250px}.wide canvas{height:286px}.tooltip{position:absolute;display:none;z-index:2;pointer-events:none;background:#18242df2;color:#fff;border-radius:3px;padding:6px 8px;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -77,9 +83,17 @@ canvas{display:block;width:100%;height:250px}.wide canvas{height:286px}.tooltip{
     <div class="controls">
       <div class="segment" aria-label="FFT 频域范围"><button id="fftBase" class="selected">基带</button><button id="fftFull">全带</button></div>
       <div class="segment" aria-label="波形时间窗口"><button id="waveShort" class="selected">短窗</button><button id="waveMedium">中窗</button><button id="waveFull">全窗</button></div>
+      <button id="computerInput" class="control-open-button">电脑输入设置</button>
       <button id="clearSweep">清空扫频</button>
     </div>
   </div>
+  <section class="control-panel" id="computerControlPanel">
+    <div class="control-field"><label for="controlWaveform">波形</label><select id="controlWaveform"><option value="sine">正弦波</option><option value="triangle">三角波</option><option value="square">方波</option></select></div>
+    <div class="control-field"><label for="controlFrequency">频率 / Hz</label><input id="controlFrequency" type="number" min="1" max="20000" step="1" value="1000"></div>
+    <div class="control-field"><label for="controlAmplitude">幅度 / %</label><input id="controlAmplitude" type="number" min="0" max="100" step="1" value="80"></div>
+    <div class="control-actions"><button id="applyComputerInput">应用</button><button id="releaseComputerInput">恢复板载输入</button></div>
+    <span class="control-status" id="computerControlStatus">板载输入</span>
+  </section>
   <section class="metrics">
     <div class="metric"><div class="label">当前频点</div><div class="value" id="tone">--</div><div class="sub" id="point">--</div></div>
     <div class="metric"><div class="label">输入采样率</div><div class="value" id="inputRate">--</div><div class="sub">24 bit</div></div>
@@ -100,6 +114,7 @@ canvas{display:block;width:100%;height:250px}.wide canvas{height:286px}.tooltip{
 </main>
 <script>
 const modeLabels=["44.1 kHz x4","44.1 kHz x8","44.1 kHz x128","48 kHz x4","48 kHz x8","48 kHz x128"];
+const waveformLabels=["正弦波","三角波","方波"];
 let selectedMode=0,fftView="baseband",waveWindow="short",lastState=null;
 const waveZoom={input:1,output:1};
 const colors={input:"#087f5b",output:"#006d88",gain:"#9b5c00",phase:"#7b4ba1"};
@@ -118,9 +133,9 @@ function buildModes(statuses){const root=document.getElementById("modeTabs");roo
 function series(rows,x="x",y="y"){return (rows||[]).map(d=>({x:d[x],y:d[y]}))}
 function niceLimit(data){const peak=Math.max(0,...data.map(d=>Math.abs(d.y)));if(!isFinite(peak)||peak===0)return 1;const raw=Math.min(1,peak*1.12),power=Math.pow(10,Math.floor(Math.log10(raw))),scaled=raw/power,nice=scaled<=1?1:scaled<=2?2:scaled<=5?5:10;return Math.min(1,nice*power)}
 function scaledLimit(data,channel){return Math.max(1e-6,Math.min(1,niceLimit(data)/waveZoom[channel]))}
-function render(s){lastState=s;document.getElementById("liveDot").classList.toggle("on",s.live);document.getElementById("liveText").textContent=s.live?"UDP 实时":"等待 UDP";buildModes(s.modes);document.getElementById("tone").textContent=s.tone_hz?fmtHz(s.tone_hz):"--";document.getElementById("point").textContent=s.sweep_point<64?`F${String(s.sweep_point).padStart(2,"0")}`:"固定频率";document.getElementById("inputRate").textContent=fmtHz(s.input.rate_hz);document.getElementById("outputRate").textContent=fmtHz(s.output.rate_hz);document.getElementById("outputPhysical").textContent=`物理 ${fmtHz(s.output.physical_rate_hz)}`;document.getElementById("inputLevel").textContent=s.input.level_dbfs==null?"--":s.input.level_dbfs.toFixed(2);document.getElementById("outputLevel").textContent=s.output.level_dbfs==null?"--":s.output.level_dbfs.toFixed(2);document.getElementById("progress").textContent=`${s.response.length} / 64`;document.getElementById("sweepState").textContent=s.sweep?"自动扫频":"实时观测";const totalLoss=s.lost_packets+s.input.lost_samples+s.output.lost_samples+s.input.hardware_dropped+s.output.hardware_dropped;document.getElementById("loss").textContent=totalLoss?fmtNum(totalLoss):"无丢失";document.getElementById("loss").classList.toggle("bad",!!totalLoss);document.getElementById("packets").textContent=`${fmtNum(s.packets)} 包`;
+function render(s){lastState=s;document.getElementById("liveDot").classList.toggle("on",s.live);document.getElementById("liveText").textContent=s.live?"UDP 实时":"等待 UDP";buildModes(s.modes);document.getElementById("tone").textContent=s.tone_hz?fmtHz(s.tone_hz):"--";document.getElementById("point").textContent=s.sweep_point<64?`F${String(s.sweep_point).padStart(2,"0")}`:"固定频率";document.getElementById("inputRate").textContent=fmtHz(s.input.rate_hz);document.getElementById("outputRate").textContent=fmtHz(s.output.rate_hz);document.getElementById("outputPhysical").textContent=`物理 ${fmtHz(s.output.physical_rate_hz)}`;document.getElementById("inputLevel").textContent=s.input.level_dbfs==null?"--":s.input.level_dbfs.toFixed(2);document.getElementById("outputLevel").textContent=s.output.level_dbfs==null?"--":s.output.level_dbfs.toFixed(2);document.getElementById("progress").textContent=`${s.response.length} / 64`;document.getElementById("sweepState").textContent=s.sweep?"自动扫频":"实时观测";const totalLoss=s.lost_packets+s.input.lost_samples+s.output.lost_samples+s.input.hardware_dropped+s.output.hardware_dropped;document.getElementById("loss").textContent=totalLoss?fmtNum(totalLoss):"无丢失";document.getElementById("loss").classList.toggle("bad",!!totalLoss);document.getElementById("packets").textContent=`${fmtNum(s.packets)} 包`;const controlStatus=document.getElementById("computerControlStatus");document.getElementById("computerInput").classList.toggle("selected",s.computer_control);controlStatus.classList.toggle("active",s.computer_control);controlStatus.textContent=s.computer_control?`电脑输入 · ${waveformLabels[s.computer_waveform]||"波形"} · ${fmtHz(s.tone_hz)}`:"板载输入";
   const inputRows=s.input.waveform||[],outputRows=s.output.waveform||[],inputWave=series(inputRows,"time_ms","value_fs"),outputWave=series(outputRows,"time_ms","value_fs"),inputLimit=scaledLimit(inputWave,"input"),outputLimit=scaledLimit(outputWave,"output"),inputDuration=inputRows.length>1?inputRows[inputRows.length-1].time_ms-inputRows[0].time_ms:0,outputDuration=outputRows.length>1?outputRows[outputRows.length-1].time_ms-outputRows[0].time_ms:0;
-  document.getElementById("inputWaveMeta").textContent=`${inputRows.length} 点 · ${inputDuration.toFixed(2)} ms · ${s.input.waveform_kind} · ±${fmtFs(inputLimit)} FS`;document.getElementById("outputWaveMeta").textContent=`${outputRows.length} 点 · ${outputDuration.toFixed(2)} ms · ${s.output.waveform_kind} · ±${fmtFs(outputLimit)} FS`;document.getElementById("inputFftMeta").textContent=s.input.fft_resolution_hz?`${s.input.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.input.peak_hz)}`:"";document.getElementById("outputFftMeta").textContent=s.output.fft_resolution_hz?`${s.output.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.output.peak_hz)}`:"";document.getElementById("gainMeta").textContent=`${s.response.length} 个有效点`;document.getElementById("phaseMeta").textContent=`共同 50 MHz 时间基准`;
+  document.getElementById("inputWaveMeta").textContent=`${inputRows.length} 点 · ${inputDuration.toFixed(2)} ms · ${s.input.waveform_kind} · ±${fmtFs(inputLimit)} FS`;document.getElementById("outputWaveMeta").textContent=`${outputRows.length} 点 · ${outputDuration.toFixed(2)} ms · ${s.output.waveform_kind} · ±${fmtFs(outputLimit)} FS`;document.getElementById("inputFftMeta").textContent=s.input.fft_resolution_hz?`${s.input.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.input.peak_hz)}`:"";document.getElementById("outputFftMeta").textContent=s.output.fft_resolution_hz?`${s.output.fft_resolution_hz.toFixed(2)} Hz/格 · 峰值 ${fmtHz(s.output.peak_hz)}`:"";document.getElementById("gainMeta").textContent=`${s.response.length} 个有效点 · 已补偿 ×${s.interpolation_ratio} 固定增益`;document.getElementById("phaseMeta").textContent=`共同 50 MHz 时间基准`;
   const waveBase={xlabel:"时间 / ms",ylabel:"幅值 / FS",xfmt:v=>v.toFixed(v<10?2:1),yfmt:v=>Math.abs(v)<.01?v.toExponential(1):v.toFixed(2),tip:d=>`${d.x.toFixed(3)} ms · ${d.y.toFixed(5)} FS`,marks:true};plots.inputWave.set(inputWave,{...waveBase,ymin:-inputLimit,ymax:inputLimit});plots.outputWave.set(outputWave,{...waveBase,ymin:-outputLimit,ymax:outputLimit});
   const fftOpts={xmin:0,ymin:-140,ymax:0,xlabel:"频率 / Hz",ylabel:"幅度 / dBFS",xfmt:fmtHz,yfmt:v=>v.toFixed(0),tip:d=>`${fmtHz(d.x)} · ${d.y.toFixed(2)} dBFS`,padding:{l:66,r:22,t:16,b:58}};plots.inputFft.set(series(s.input.spectrum,"frequency_hz","dbfs"),fftOpts);plots.outputFft.set(series(s.output.spectrum,"frequency_hz","dbfs"),fftOpts);
   const gain=series(s.response,"frequency_hz","gain_db"),phase=series(s.response,"frequency_hz","phase_deg");const bodeBase={logx:true,marks:true,xlabel:"频率 / Hz",xfmt:fmtHz};plots.gain.set(gain,{...bodeBase,ylabel:"增益 / dB",yfmt:v=>v.toFixed(2),tip:d=>`${fmtHz(d.x)} · ${d.y.toFixed(4)} dB`});plots.phase.set(phase,{...bodeBase,ylabel:"相位 / °",yfmt:v=>v.toFixed(0),tip:d=>`${fmtHz(d.x)} · ${d.y.toFixed(2)}°`});
@@ -132,6 +147,9 @@ function setWaveWindow(value){waveWindow=value;["short","medium","full"].forEach
 function setWaveZoom(channel,value){waveZoom[channel]=Math.max(.25,Math.min(16,value));document.getElementById(channel+"ZoomAuto").classList.toggle("selected",waveZoom[channel]===1);if(lastState)render(lastState)}
 document.getElementById("waveShort").onclick=()=>setWaveWindow("short");document.getElementById("waveMedium").onclick=()=>setWaveWindow("medium");document.getElementById("waveFull").onclick=()=>setWaveWindow("full");
 ["input","output"].forEach(channel=>{document.getElementById(channel+"ZoomOut").onclick=()=>setWaveZoom(channel,waveZoom[channel]/2);document.getElementById(channel+"ZoomAuto").onclick=()=>setWaveZoom(channel,1);document.getElementById(channel+"ZoomIn").onclick=()=>setWaveZoom(channel,waveZoom[channel]*2)});
+document.getElementById("computerInput").onclick=()=>document.getElementById("computerControlPanel").classList.toggle("open");
+async function sendComputerControl(enable){const waveform=document.getElementById("controlWaveform").value,frequency_hz=Number(document.getElementById("controlFrequency").value),amplitude_percent=Number(document.getElementById("controlAmplitude").value),status=document.getElementById("computerControlStatus");try{const r=await fetch("/api/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enable,waveform,frequency_hz,amplitude_percent})}),body=await r.json();if(!r.ok)throw new Error(body.error||"控制命令发送失败");status.textContent=enable?"等待板端生效":"等待恢复板载输入";setTimeout(refresh,300)}catch(e){status.textContent=e.message}}
+document.getElementById("applyComputerInput").onclick=()=>sendComputerControl(true);document.getElementById("releaseComputerInput").onclick=()=>sendComputerControl(false);
 </script>
 </body></html>"""
 
@@ -177,6 +195,7 @@ class StreamState:
     hardware_dropped: int = 0
     expected_sequence: int | None = None
     expected_timestamp: float | None = None
+    display_expected_timestamp: float | None = None
     last_timestamp: int = 0
 
 
@@ -287,6 +306,69 @@ class ModeState:
     last_packet_time: float = 0.0
     active_measurement_point: int = 255
     response: dict[int, FitPair] = field(default_factory=dict)
+    display_flags: int = 0
+    display_tone_hz: int = 0
+
+
+class ControlSender:
+    def __init__(
+        self,
+        target: str,
+        port: int,
+        logger: logging.Logger,
+        *,
+        bind_address: str | None,
+        demo: bool,
+    ) -> None:
+        self.target = target
+        self.port = port
+        self.bind_address = bind_address
+        self.logger = logger
+        self.demo = demo
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        if bind_address and not demo:
+            self.socket.bind((bind_address, 0))
+
+    @staticmethod
+    def build_payload(enable: bool, waveform: str, frequency_hz: int, amplitude_percent: float) -> bytes:
+        if waveform not in CONTROL_WAVEFORMS:
+            raise ValueError("不支持的波形")
+        if not 1 <= frequency_hz <= 20_000:
+            raise ValueError("频率必须在 1 Hz 到 20 kHz 之间")
+        if not 0 <= amplitude_percent <= 100:
+            raise ValueError("幅度必须在 0% 到 100% 之间")
+        amplitude_q15 = round(amplitude_percent * 32_767 / 100)
+        body = struct.pack(
+            "!4sBBBBIH",
+            CONTROL_MAGIC,
+            CONTROL_VERSION,
+            int(enable),
+            CONTROL_WAVEFORMS[waveform],
+            0,
+            frequency_hz,
+            amplitude_q15,
+        )
+        checksum = 0
+        for word in struct.unpack("!7H", body):
+            checksum ^= word
+        return body + struct.pack("!H", checksum)
+
+    def send(self, enable: bool, waveform: str, frequency_hz: int, amplitude_percent: float) -> None:
+        payload = self.build_payload(enable, waveform, frequency_hz, amplitude_percent)
+        if not self.demo:
+            for _ in range(3):
+                self.socket.sendto(payload, (self.target, self.port))
+        self.logger.info(
+            "Control sent bind=%s target=%s:%d enable=%s waveform=%s frequency_hz=%d amplitude_percent=%.2f",
+            self.bind_address or "auto",
+            self.target,
+            self.port,
+            enable,
+            waveform,
+            frequency_hz,
+            amplitude_percent,
+        )
 
 
 def decode_signed24(sample_bytes: bytes) -> np.ndarray:
@@ -445,35 +527,47 @@ class TelemetryState:
             mode_state = self.modes[mode]
             stream = mode_state.input if packet_type == PACKET_INPUT else mode_state.output
             sweep_active = bool(flags & 0x10)
+            normal_display_packet = sweep_point == 255 and bool(flags & 0x01)
             if sweep_active and not self.sweep_active:
                 for item in self.modes:
                     item.response.clear()
                     item.active_measurement_point = 255
-                    item.input.ring.clear()
-                    item.output.ring.clear()
             self.sweep_active = sweep_active
             if stream.expected_sequence is not None:
                 sample_gap = (first_sample_sequence - stream.expected_sequence) & 0xFFFFFFFF
                 if 0 < sample_gap < 0x80000000:
                     stream.lost_samples += sample_gap
             stream.expected_sequence = (first_sample_sequence + len(values)) & 0xFFFFFFFF
-            if stream.expected_timestamp is not None and rate_hz > 0:
-                timestamp_gap = abs(first_timestamp - stream.expected_timestamp)
+            if normal_display_packet and mode_state.display_tone_hz and (
+                tone_hz != mode_state.display_tone_hz or
+                (flags & 0xE1) != (mode_state.display_flags & 0xE1)
+            ):
+                mode_state.input.ring.clear()
+                mode_state.output.ring.clear()
+                mode_state.input.display_expected_timestamp = None
+                mode_state.output.display_expected_timestamp = None
+            if normal_display_packet and stream.display_expected_timestamp is not None and rate_hz > 0:
+                timestamp_gap = abs(first_timestamp - stream.display_expected_timestamp)
                 if timestamp_gap > 4 * TIMEBASE_HZ / rate_hz:
                     stream.ring.clear()
+            if normal_display_packet:
+                stream.display_expected_timestamp = (
+                    first_timestamp + len(values) * TIMEBASE_HZ / max(rate_hz, 1)
+                )
             stream.expected_timestamp = first_timestamp + len(values) * TIMEBASE_HZ / max(rate_hz, 1)
 
             if sweep_point != 255 and sweep_point != mode_state.active_measurement_point:
                 mode_state.active_measurement_point = sweep_point
                 mode_state.response[sweep_point] = FitPair(tone_hz)
-                mode_state.input.ring.clear()
-                mode_state.output.ring.clear()
             if sweep_point != 255:
                 pair = mode_state.response.setdefault(sweep_point, FitPair(tone_hz))
                 target = pair.input_fit if packet_type == PACKET_INPUT else pair.output_fit
                 target.add(values, first_timestamp, rate_hz)
 
-            stream.ring.write(values)
+            if normal_display_packet:
+                stream.ring.write(values)
+                mode_state.display_flags = flags
+                mode_state.display_tone_hz = tone_hz
             stream.rate_hz = rate_hz
             stream.packets += 1
             stream.samples += len(values)
@@ -516,20 +610,25 @@ class TelemetryState:
             mode_state = self.modes[selected_mode]
             tone_hz = mode_state.tone_hz
             flags = mode_state.flags
+            display_tone_hz = mode_state.display_tone_hz or tone_hz
+            display_flags = mode_state.display_flags or flags
             input_rate = mode_state.input.rate_hz or INPUT_RATES[selected_mode]
             output_rate = mode_state.output.rate_hz or (
                 OUTPUT_RATES[selected_mode] // 4 if selected_mode in (2, 5) else OUTPUT_RATES[selected_mode]
             )
-            input_wave_count = waveform_window_count(input_rate, tone_hz, wave_view)
-            output_wave_count = waveform_window_count(output_rate, tone_hz, wave_view)
+            input_wave_count = waveform_window_count(input_rate, display_tone_hz, wave_view)
+            output_wave_count = waveform_window_count(output_rate, display_tone_hz, wave_view)
             input_values = mode_state.input.ring.last(min(mode_state.input.ring.count, input_wave_count))
             output_values = mode_state.output.ring.last(min(mode_state.output.ring.count, output_wave_count))
             input_fft_values = mode_state.input.ring.last(min(mode_state.input.ring.count, 262_144))
             output_fft_values = mode_state.output.ring.last(min(mode_state.output.ring.count, 262_144))
             response_rows = []
+            interpolation_ratio = INTERPOLATION_RATIOS[selected_mode]
+            gain_compensation_db = 20 * math.log10(interpolation_ratio)
             for point, pair in sorted(mode_state.response.items()):
                 result = pair.result()
                 if result is not None:
+                    result["gain_db"] = float(result["gain_db"]) + gain_compensation_db
                     result["point"] = point
                     response_rows.append(result)
             if self.demo and self.demo_response[selected_mode]:
@@ -551,10 +650,14 @@ class TelemetryState:
                 "selected_mode": selected_mode,
                 "latest_mode": self.latest_mode,
                 "mode_label": MODE_LABELS[selected_mode],
-                "tone_hz": tone_hz,
+                "interpolation_ratio": interpolation_ratio,
+                "gain_compensation_db": gain_compensation_db,
+                "tone_hz": tone_hz if self.sweep_active else display_tone_hz,
                 "sweep_point": mode_state.sweep_point if self.sweep_active else 255,
                 "sweep": self.sweep_active,
-                "external": bool(flags & 0x01),
+                "external": bool(display_flags & 0x01),
+                "computer_control": bool(display_flags & 0x20),
+                "computer_waveform": (display_flags >> 6) & 0x03,
                 "fifo_overflow": bool(flags & 0x02),
                 "fifo_underflow": bool(flags & 0x04),
                 "ratio_pass": bool(flags & 0x08),
@@ -682,7 +785,11 @@ class DemoProducer(threading.Thread):
             time.sleep(0.12)
 
 
-def make_handler(state: TelemetryState, logger: logging.Logger) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    state: TelemetryState,
+    logger: logging.Logger,
+    control_sender: ControlSender,
+) -> type[BaseHTTPRequestHandler]:
     class DashboardHandler(BaseHTTPRequestHandler):
         def _send(self, status: int, content_type: str, body: bytes) -> None:
             self.send_response(status)
@@ -721,6 +828,27 @@ def make_handler(state: TelemetryState, logger: logging.Logger) -> type[BaseHTTP
             if self.path == "/api/reset":
                 state.reset_response()
                 self._send(204, "text/plain; charset=utf-8", b"")
+            elif self.path == "/api/control":
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length <= 0 or length > 4096:
+                        raise ValueError("控制参数长度无效")
+                    request = json.loads(self.rfile.read(length).decode("utf-8"))
+                    enable = bool(request.get("enable", False))
+                    waveform = str(request.get("waveform", "sine"))
+                    frequency_hz = int(request.get("frequency_hz", 1000))
+                    amplitude_percent = float(request.get("amplitude_percent", 80))
+                    control_sender.send(enable, waveform, frequency_hz, amplitude_percent)
+                    body = json.dumps({"ok": True}, separators=(",", ":")).encode("utf-8")
+                    self._send(200, "application/json; charset=utf-8", body)
+                except (ValueError, TypeError, OSError, json.JSONDecodeError) as error:
+                    logger.warning("Rejected control request: %s", error)
+                    body = json.dumps(
+                        {"ok": False, "error": str(error)},
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    ).encode("utf-8")
+                    self._send(400, "application/json; charset=utf-8", body)
             else:
                 self._send(404, "text/plain; charset=utf-8", "未找到".encode("utf-8"))
 
@@ -752,6 +880,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--udp-port", type=int, default=4000)
     parser.add_argument("--http-host", default="127.0.0.1")
     parser.add_argument("--http-port", type=int, default=8000)
+    parser.add_argument("--control-target", default="192.168.1.255")
+    parser.add_argument("--control-bind")
+    parser.add_argument("--control-port", type=int, default=CONTROL_PORT)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--demo", action="store_true")
     return parser.parse_args()
@@ -762,12 +893,22 @@ def main() -> None:
     root = Path(__file__).resolve().parent
     logger = configure_logger(root)
     state = TelemetryState(demo=args.demo)
+    control_sender = ControlSender(
+        args.control_target,
+        args.control_port,
+        logger,
+        bind_address=args.control_bind,
+        demo=args.demo,
+    )
     if args.demo:
         state.seed_demo_response()
         DemoProducer(state).start()
     else:
         UdpReceiver(state, args.udp_port, logger).start()
-    server = ThreadingHTTPServer((args.http_host, args.http_port), make_handler(state, logger))
+    server = ThreadingHTTPServer(
+        (args.http_host, args.http_port),
+        make_handler(state, logger, control_sender),
+    )
     url = f"http://{args.http_host}:{args.http_port}/"
     logger.info("Dashboard started at %s demo=%s", url, args.demo)
     print(f"Dashboard: {url}")
