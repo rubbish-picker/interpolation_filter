@@ -81,10 +81,7 @@ switch ($Action) {
         Invoke-VivadoTcl -TclPath (Join-Path $fpgaDir "program_tft_bit.tcl")
     }
     "dashboard" {
-        $python = Resolve-Executable -Name "python.exe" -EnvironmentVariable "PYTHON_EXE" -Candidates @(
-            "D:\python\python.exe"
-        )
-        & $python (Join-Path $versionDir "ethernet\dashboard.py")
+        & (Join-Path $PSScriptRoot "start_dashboard.ps1")
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     default {

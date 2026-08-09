@@ -33,11 +33,19 @@
 6. 烧录统一位流后运行：
 
 ```powershell
-.\national_final_workflow.ps1 dashboard
+.\start_dashboard.ps1
 ```
 
-浏览器地址为 `http://127.0.0.1:8000/`。运行日志保存在
+浏览器地址为 `http://127.0.0.1:8011/`。运行日志保存在
 `shared_cascade_version/ethernet/logs/dashboard.log`。
+
+如需更改网页端口，可以使用 `-HttpPort`；只查看前端演示数据而不接收 FPGA 数据时，
+可以使用 `-Demo`：
+
+```powershell
+.\start_dashboard.ps1 -HttpPort 8011
+.\start_dashboard.ps1 -Demo
+```
 
 USB 转网口对 FPGA 协议透明。FPGA 使用源地址 `192.168.1.50`、源/目的 UDP
 端口 4000，并发送到广播 MAC 和 `255.255.255.255`。链路是单向遥测，不依赖电脑回传。
