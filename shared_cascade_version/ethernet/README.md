@@ -47,6 +47,13 @@
 .\start_dashboard.ps1 -Demo
 ```
 
+启动脚本默认固定使用 `%USERPROFILE%\.conda\envs\pytorch\python.exe`，不受当前激活的
+Conda 环境影响。如需使用其他 Python 3，可显式传入完整路径：
+
+```powershell
+.\start_dashboard.ps1 -PythonExe C:\path\to\python.exe
+```
+
 USB 转网口对 FPGA 协议透明。FPGA 使用源地址 `192.168.1.50`、源/目的 UDP
 端口 4000，并发送到广播 MAC 和 `255.255.255.255`。链路是单向遥测，不依赖电脑回传。
 

@@ -6,6 +6,8 @@ param(
     [ValidateRange(1, 65535)]
     [int]$UdpPort = 4000,
 
+    [string]$PythonExe,
+
     [switch]$NoBrowser,
     [switch]$Demo
 )
@@ -25,12 +27,17 @@ try {
         throw "Dashboard server not found: $dashboardPath"
     }
 
-    $python = Resolve-Executable -Name "python.exe" -EnvironmentVariable "PYTHON_EXE" -Candidates @(
-        "D:\python\python.exe"
-    )
+    if (!$PythonExe) {
+        $PythonExe = Join-Path $env:USERPROFILE ".conda\envs\pytorch\python.exe"
+    }
+    if (!(Test-Path -LiteralPath $PythonExe -PathType Leaf)) {
+        throw "Python interpreter not found: $PythonExe. Use -PythonExe with a Python 3 path."
+    }
+    $python = (Resolve-Path -LiteralPath $PythonExe).Path
     $url = "http://127.0.0.1:$HttpPort/"
 
     Write-Step "Start Ethernet telemetry dashboard"
+    Write-Host "Python:    $python"
     Write-Host "UDP port:  $UdpPort"
     Write-Host "Web page:  $url" -ForegroundColor Green
     Write-Host "Data log:  $(Join-Path (Split-Path -Parent $dashboardPath) 'logs\dashboard.log')"
