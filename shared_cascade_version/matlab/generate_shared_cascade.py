@@ -1,8 +1,7 @@
 """Generate and audit the true prefix-shared interpolation cascade.
 
-This is an executable fallback for environments where MATLAB licensing is not
-available. The primary MATLAB model is shared_cascade_model.m. Both flows use
-the validated 2x/2x/2x front end and design a Parks-McClellan 16x final stage.
+The generator keeps the validated first and third stages, then jointly designs
+the second and fourth stages for the quantized six-mode cascade.
 """
 
 from __future__ import annotations
@@ -31,6 +30,24 @@ PASS_LO = 10.0
 PASS_HI = 20000.0
 MAX_ABS_RIPPLE_DB = 0.05
 MIN_STOP_DB = 70.0
+OPTIMIZATION_MAX_ABS_RIPPLE_DB = 0.0395
+OPTIMIZATION_MIN_STOP_DB = 75.5
+AUDIT_FREQUENCY_POINTS = 500000
+FINAL_STAGE_TAPS = 69
+# Candidate pairs retained from the logged 2026-08-15 deterministic sweep.
+# Each pair is re-designed and audited after Q1.17 quantization.
+WEIGHT_CANDIDATES = {
+    44100: (
+        (47.6725209, 26.7634479),
+        (54.0384015, 26.7634479),
+        (58.2590126, 26.7634479),
+    ),
+    48000: (
+        (697.072935746, 18.5980130975),
+        (729.697103964, 18.5980130975),
+        (750.0, 18.5980130975),
+    ),
+}
 TEST_INPUT = np.asarray(
     [0, 1048576, -524288, 2097152, -1572864, 262144], dtype=np.int64
 )
@@ -42,44 +59,67 @@ def quantize_coefficients(coeff: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return integer, integer.astype(np.float64) / (1 << COEFF_FRAC)
 
 
-def design_final_stage(fs_in: int) -> np.ndarray:
-    fs_prev = fs_in * 8.0
-    fs_out = fs_in * 128.0
-    stop_hz = fs_prev - PASS_HI
-    stage_ap_db = MAX_ABS_RIPPLE_DB / 4.0
-    rp = (10 ** (stage_ap_db / 20.0) - 1.0) / (10 ** (stage_ap_db / 20.0) + 1.0)
-    rs = 10 ** (-80.0 / 20.0)
-
-    # Keep the order fixed so regenerated ROM bases always match the RTL
-    # metadata. Sixty-seven taps is the smallest common size that passes both
-    # sample rates after Q1.17 quantization.
-    coeff = remez(
-        67,
+def design_stage(
+    taps: int, fs_out: float, stop_hz: float, stopband_weight: float
+) -> np.ndarray:
+    return remez(
+        taps,
         [0.0, PASS_HI, stop_hz, fs_out / 2.0],
         [1.0, 0.0],
-        weight=[1.0 / rp, 1.0 / rs],
+        weight=[1.0, stopband_weight],
         fs=fs_out,
         maxiter=200,
         grid_density=32,
     )
-    _, quantized = quantize_coefficients(coeff)
-    frequency = np.linspace(0.0, fs_out / 2.0, 200000)
-    response = freqz(quantized, worN=frequency, fs=fs_out)[1]
-    db = 20.0 * np.log10(np.maximum(np.abs(response), 1e-15))
-    passband = db[frequency <= PASS_HI]
-    stopband = db[frequency >= stop_hz]
-    if passband.max() > 0.015 or passband.min() < -0.015 or -stopband.max() < MIN_STOP_DB:
-        raise RuntimeError(f"Fixed 67-tap final stage failed for {fs_in} Hz")
-    return coeff
 
 
-def load_shared_design(fs_in: int) -> list[np.ndarray]:
-    stages: list[np.ndarray] = []
-    for stage_index in range(1, 4):
+def load_optimized_design(
+    fs_in: int,
+) -> tuple[list[np.ndarray], dict[str, float | int]]:
+    fixed_stages: dict[int, np.ndarray] = {}
+    for stage_index in (1, 3):
         path = SEED_RESULTS / f"coeff_fs{fs_in}_shared_stage{stage_index}_L2.csv"
-        stages.append(np.loadtxt(path, dtype=np.float64).reshape(-1))
-    stages.append(design_final_stage(fs_in))
-    return stages
+        fixed_stages[stage_index] = np.loadtxt(path, dtype=np.float64).reshape(-1)
+
+    eligible: list[tuple[float, list[np.ndarray], dict[str, float | int]]] = []
+    for stage2_weight, stage4_weight in WEIGHT_CANDIDATES[fs_in]:
+        stage2 = design_stage(17, fs_in * 4.0, fs_in * 2.0 - PASS_HI, stage2_weight)
+        stage4 = design_stage(
+            FINAL_STAGE_TAPS,
+            fs_in * 128.0,
+            fs_in * 8.0 - PASS_HI,
+            stage4_weight,
+        )
+        stages = [fixed_stages[1], stage2, fixed_stages[3], stage4]
+        quantized = [quantize_coefficients(coeff)[1] for coeff in stages]
+        reports = [evaluate(quantized, fs_in, mode) for mode in MODES]
+        passband_abs_db = max(
+            max(
+                abs(float(report["passband_min_db"])),
+                abs(float(report["passband_max_db"])),
+            )
+            for report in reports
+        )
+        min_stop_db = min(float(report["stop_atten_db"]) for report in reports)
+        metadata: dict[str, float | int] = {
+            "fs_in_hz": fs_in,
+            "stage2_weight": stage2_weight,
+            "stage4_weight": stage4_weight,
+            "max_abs_passband_db": passband_abs_db,
+            "min_stop_atten_db": min_stop_db,
+        }
+        if (
+            passband_abs_db <= OPTIMIZATION_MAX_ABS_RIPPLE_DB
+            and min_stop_db >= OPTIMIZATION_MIN_STOP_DB
+        ):
+            eligible.append((min_stop_db, stages, metadata))
+
+    if not eligible:
+        raise RuntimeError(
+            f"No Q1.17 design candidate meets the optimization constraints for {fs_in} Hz"
+        )
+    _, stages, metadata = max(eligible, key=lambda candidate: candidate[0])
+    return stages, metadata
 
 
 def evaluate(stages: list[np.ndarray], fs_in: int, mode: int) -> dict[str, float | bool]:
@@ -88,7 +128,7 @@ def evaluate(stages: list[np.ndarray], fs_in: int, mode: int) -> dict[str, float
     # Audit the complete output Nyquist range, including every interpolation
     # image, rather than stopping after only the first 200 kHz.
     f_max = fs_out / 2.0
-    frequency = np.linspace(0.0, f_max, 120000)
+    frequency = np.linspace(0.0, f_max, AUDIT_FREQUENCY_POINTS)
     response = np.ones(frequency.shape, dtype=np.complex128)
     stage_fs = float(fs_in)
 
@@ -203,7 +243,12 @@ def write_rom(all_stages: dict[int, list[np.ndarray]]) -> tuple[list[dict[str, i
 def main() -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     RTL.mkdir(parents=True, exist_ok=True)
-    all_stages = {fs_in: load_shared_design(fs_in) for fs_in in FS_VALUES}
+    all_stages: dict[int, list[np.ndarray]] = {}
+    optimization_rows: list[dict[str, float | int]] = []
+    for fs_in in FS_VALUES:
+        stages, metadata = load_optimized_design(fs_in)
+        all_stages[fs_in] = stages
+        optimization_rows.append(metadata)
 
     audit_rows: list[dict[str, float | int | bool]] = []
     vector_rows: list[dict[str, int | str]] = []
@@ -264,9 +309,20 @@ def main() -> None:
         writer = csv.DictWriter(stream, fieldnames=list(vector_rows[0]))
         writer.writeheader()
         writer.writerows(vector_rows)
+    with (RESULTS / "optimization_summary.csv").open("w", newline="", encoding="ascii") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(optimization_rows[0]))
+        writer.writeheader()
+        writer.writerows(optimization_rows)
 
     coeff_rows, rom_words = write_rom(all_stages)
     print("Prefix-shared cascade generated")
+    for row in optimization_rows:
+        print(
+            f"  {row['fs_in_hz']} Hz optimized weights: "
+            f"stage2={row['stage2_weight']:.9g}, stage4={row['stage4_weight']:.9g}, "
+            f"max_abs_passband={row['max_abs_passband_db']:.5f} dB, "
+            f"min_stop={row['min_stop_atten_db']:.2f} dB"
+        )
     for row in audit_rows:
         print(
             f"  {row['fs_in_hz']} Hz {row['mode_x']}x: "

@@ -14,9 +14,10 @@ cfg.min_stopband_db = 70;    % >= 70 dB
 cfg.shared_stage_factors = [2, 2, 2, 16];
 cfg.export_coeff = true;
 script_dir = fileparts(mfilename('fullpath'));
-project_dir = fileparts(script_dir);
-cfg.out_dir = fullfile(script_dir, 'results');
-cfg.rtl_dir = fullfile(project_dir, 'rtl');
+% Keep the analytical MATLAB outputs separate from the canonical SciPy/RTL
+% artifacts under matlab/results and rtl.
+cfg.out_dir = fullfile(script_dir, 'results_matlab');
+cfg.rtl_dir = cfg.out_dir;
 cfg.enable_plots = false;
 cfg.quant.enable = true;
 cfg.quant.coeff_bits = [16, 18, 20];
@@ -136,16 +137,28 @@ function design = design_prefix_shared_fir(fs_in, f_pass, Ap_db, As_db)
 % 8x modes are literal taps after stages 2 and 3 of this same design.
 design = design_multistage_fir(fs_in, [2 2 2], f_pass, Ap_db, As_db);
 
+if fs_in == 44100
+    stage2_weight = 47.6725209;
+    stage4_weight = 26.7634479;
+else
+    stage2_weight = 697.072935746;
+    stage4_weight = 18.5980130975;
+end
+
+stage2_fs = fs_in * 4;
+stage2_stop = fs_in * 2 - f_pass;
+stage2_fo = [0 f_pass stage2_stop stage2_fs/2] / (stage2_fs/2);
+stage2_b = firpm(16, stage2_fo, [1 1 0 0], [1 stage2_weight]);
+design.stage(2).b = stage2_b(:).';
+design.stage(2).order = 16;
+
 fs_prev = fs_in * 8;
 L = 16;
 fs_stage = fs_prev * L;
 f_stop = fs_prev - f_pass;
-stage_ap_db = Ap_db / 4;
-rp = (10^(stage_ap_db/20)-1) / (10^(stage_ap_db/20)+1);
-rs = 10^(-(As_db+10)/20);
-[~, fo, ao, w] = firpmord([f_pass f_stop], [1 0], [rp rs], fs_stage);
-n = 66; % Fixed 67 taps; keeps ROM metadata identical across regenerations.
-b = firpm(n, fo, ao, w);
+fo = [0 f_pass f_stop fs_stage/2] / (fs_stage/2);
+n = 68;
+b = firpm(n, fo, [1 1 0 0], [1 stage4_weight]);
 
 design.stage(4).L = L;
 design.stage(4).b = b(:).';
@@ -183,17 +196,7 @@ for k = 1:n_stage
         n = n + 1;
     end
 
-    try
-        b = firpm(n, fo, ao, w);
-    catch
-        [nK, Wn, beta, ftype] = kaiserord([f_pass f_stop], [1 0], [rp rs], fs_stage);
-        nK = max(nK, n);
-        if mod(nK, 2) == 1
-            nK = nK + 1;
-        end
-        b = fir1(nK, Wn, ftype, kaiser(nK+1, beta), 'noscale');
-        n = nK;
-    end
+    b = firpm(n, fo, ao, w);
 
     design.stage(k).L = L;
     design.stage(k).b = b(:).';

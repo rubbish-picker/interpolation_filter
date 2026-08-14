@@ -21,11 +21,11 @@ prefixes.
 
 ## Main files
 
-- `matlab/shared_cascade_model.m`: primary MATLAB design and audit model.
-- `matlab/generate_shared_cascade.py`: executable SciPy fallback generator.
+- `matlab/generate_shared_cascade.py`: canonical deterministic design, quantization, audit, ROM, and reference-vector generator.
+- `matlab/shared_cascade_model.m`: MATLAB analytical reference model.
 - `matlab/seed_coefficients/`: validated common 2x/2x/2x front-end seeds.
 - `rtl/shared_cascade_interp_fir.v`: four-stage prefix-shared RTL core.
-- `rtl/shared_cascade_coeff_rom.v`: generated 334 x 18-bit coefficient ROM.
+- `rtl/shared_cascade_coeff_rom.v`: generated 338 x 18-bit coefficient ROM.
 - `sim/run_regression.ps1`: six-mode exact fixed-point and throughput tests.
 - `rtl/frequency_sweep_rom.v`: 64-point logarithmic sweep table and dwell schedule.
 - `rtl/ifir_dual_udp_packetizer.v`: independent 24-bit input/output protocol-v2 packetizer.
@@ -37,16 +37,16 @@ prefixes.
 
 ## Reproduce
 
-Generate coefficients with MATLAB when its licensing service is available:
+Generate the canonical coefficients, audit, ROM, and RTL reference vectors:
+
+```powershell
+python shared_cascade_version\matlab\generate_shared_cascade.py
+```
+
+Run the optional MATLAB analytical model:
 
 ```powershell
 matlab -batch "cd('shared_cascade_version/matlab'); run('shared_cascade_model.m')"
-```
-
-Current fallback generation command:
-
-```powershell
-D:\python\python.exe shared_cascade_version\matlab\generate_shared_cascade.py
 ```
 
 Run the six-mode RTL regression:
@@ -58,9 +58,8 @@ powershell -ExecutionPolicy Bypass -File shared_cascade_version\sim\run_regressi
 Run core synthesis and both complete implementations:
 
 ```powershell
-D:\vivado\Vivado\2017.4\bin\vivado.bat -mode batch -source shared_cascade_version/fpga/run_core_synth.tcl
-D:\vivado\Vivado\2017.4\bin\vivado.bat -mode batch -source shared_cascade_version/fpga/run_tft_impl.tcl
-D:\vivado\Vivado\2017.4\bin\vivado.bat -mode batch -source shared_cascade_version/fpga/run_ad_da_impl.tcl
+.\national_final_workflow.ps1 core-reports
+.\national_final_workflow.ps1 board-reports
 ```
 
 Generated board images:
@@ -106,7 +105,7 @@ See `ethernet/README.md` for cabling, UDP, dashboard, and sweep operation.
 Program the volatile TFT/DAC image:
 
 ```powershell
-D:\vivado\Vivado\2017.4\bin\vivado.bat -mode batch -source shared_cascade_version/fpga/program_tft_bit.tcl
+.\program_final.ps1
 ```
 
 The copied TFT wrapper retains its existing behavior, including entering the
@@ -119,8 +118,8 @@ DAC/external-display page after reset (`DAC_OUTPUT_ON_BOOT = 1`).
 - All six RTL modes match the generated 24-bit fixed-point vectors exactly.
 - Direct internal-state comparison proves exact stage-2 and stage-3 prefix
   reuse for both 44.1 kHz and 48 kHz mode groups.
-- Worst real-time case: 48 kHz/128x, 969 of 1041 clocks, 72 clocks of margin.
-- FIR core: 765 LUT, 1785 FF, 1 DSP48E1, and 1 RAMB18.
-- Unified TFT/DAC/Ethernet top: 5061 LUT, 7123 FF, 2 DSP48E1, and 4 RAMB18;
-  routed WNS 0.401 ns, WHS 0.056 ns, and zero routing errors.
+- Worst real-time case: 48 kHz/128x, 985 of 1041 clocks, 56 clocks of margin.
+- FIR core: 771 LUT, 1785 FF, 1 DSP48E1, and 1 RAMB18.
+- Unified TFT/DAC/Ethernet top: 5626 LUT, 7980 FF, 5 DSP48E1, and 4 RAMB18;
+  routed WNS 6.995 ns, WHS 0.022 ns, and zero routing errors.
 - External AD/DA top: routed WNS 5.867 ns at 50 MHz, zero routing errors.

@@ -1,13 +1,13 @@
-Copyright 1986-2017 Xilinx, Inc. All Rights Reserved.
---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-| Tool Version : Vivado v.2017.4 (win64) Build 2086221 Fri Dec 15 20:55:39 MST 2017
-| Date         : Sat Jul 18 11:27:13 2026
-| Host         : OliH-ver running 64-bit major release  (build 9200)
-| Command      : report_utilization -file {D:/aaaaaa Huang/集创赛/数字作品/interpolation_filter/shared_cascade_version/reports/shared_cascade_core/post_synth_utilization.rpt}
+Copyright 1986-2018 Xilinx, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2018.1 (win64) Build 2188600 Wed Apr  4 18:40:38 MDT 2018
+| Date         : Sat Aug 15 01:00:37 2026
+| Host         : uid109 running 64-bit major release  (build 9200)
+| Command      : report_utilization -file C:/Users/27940/Desktop/math/interpolation_filter/shared_cascade_version/reports/shared_cascade_core/post_synth_utilization.rpt
 | Design       : shared_cascade_interp_fir
 | Device       : 7a35tfgg484-2
 | Design State : Synthesized
---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 Utilization Design Information
 
@@ -30,13 +30,13 @@ Table of Contents
 +-------------------------+------+-------+-----------+-------+
 |        Site Type        | Used | Fixed | Available | Util% |
 +-------------------------+------+-------+-----------+-------+
-| Slice LUTs*             |  765 |     0 |     20800 |  3.68 |
-|   LUT as Logic          |  765 |     0 |     20800 |  3.68 |
+| Slice LUTs*             |  771 |     0 |     20800 |  3.71 |
+|   LUT as Logic          |  771 |     0 |     20800 |  3.71 |
 |   LUT as Memory         |    0 |     0 |      9600 |  0.00 |
 | Slice Registers         | 1785 |     0 |     41600 |  4.29 |
 |   Register as Flip Flop | 1785 |     0 |     41600 |  4.29 |
 |   Register as Latch     |    0 |     0 |     41600 |  0.00 |
-| F7 Muxes                |   93 |     0 |     16300 |  0.57 |
+| F7 Muxes                |   87 |     0 |     16300 |  0.53 |
 | F8 Muxes                |    0 |     0 |      8150 |  0.00 |
 +-------------------------+------+-------+-----------+-------+
 * Warning! The Final LUT count, after physical optimizations and full implementation, is typically lower. Run opt_design after synthesis, if not already completed, for a more realistic count.
@@ -152,12 +152,12 @@ Table of Contents
 | Ref Name | Used | Functional Category |
 +----------+------+---------------------+
 | FDRE     | 1783 |        Flop & Latch |
-| LUT6     |  531 |                 LUT |
-| LUT2     |  127 |                 LUT |
-| MUXF7    |   93 |               MuxFx |
-| LUT4     |   93 |                 LUT |
-| LUT5     |   58 |                 LUT |
-| LUT3     |   51 |                 LUT |
+| LUT6     |  535 |                 LUT |
+| LUT2     |  125 |                 LUT |
+| LUT4     |   94 |                 LUT |
+| MUXF7    |   87 |               MuxFx |
+| LUT5     |   61 |                 LUT |
+| LUT3     |   46 |                 LUT |
 | CARRY4   |   37 |          CarryLogic |
 | IBUF     |   30 |                  IO |
 | OBUF     |   26 |                  IO |

@@ -127,14 +127,14 @@ module shared_cascade_interp_fir #(
                     STAGE_1: coefficient_count = 9'd85;
                     STAGE_2: coefficient_count = 9'd17;
                     STAGE_3: coefficient_count = 9'd17;
-                    default: coefficient_count = 9'd67;
+                    default: coefficient_count = 9'd69;
                 endcase
             end else begin
                 case (stage_id)
                     STAGE_1: coefficient_count = 9'd47;
                     STAGE_2: coefficient_count = 9'd17;
                     STAGE_3: coefficient_count = 9'd17;
-                    default: coefficient_count = 9'd67;
+                    default: coefficient_count = 9'd69;
                 endcase
             end
         end
@@ -153,10 +153,10 @@ module shared_cascade_interp_fir #(
                 endcase
             end else begin
                 case (stage_id)
-                    STAGE_1: coefficient_base = 9'd186;
-                    STAGE_2: coefficient_base = 9'd233;
-                    STAGE_3: coefficient_base = 9'd250;
-                    default: coefficient_base = 9'd267;
+                    STAGE_1: coefficient_base = 9'd188;
+                    STAGE_2: coefficient_base = 9'd235;
+                    STAGE_3: coefficient_base = 9'd252;
+                    default: coefficient_base = 9'd269;
                 endcase
             end
         end
