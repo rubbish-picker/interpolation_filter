@@ -193,9 +193,11 @@ class StreamState:
     samples: int = 0
     lost_samples: int = 0
     hardware_dropped: int = 0
+    hardware_drop_baseline: int | None = None
     expected_sequence: int | None = None
     expected_timestamp: float | None = None
     display_expected_timestamp: float | None = None
+    telemetry_configuration: tuple[int, int, int, int] | None = None
     last_timestamp: int = 0
 
 
@@ -528,24 +530,30 @@ class TelemetryState:
             stream = mode_state.input if packet_type == PACKET_INPUT else mode_state.output
             sweep_active = bool(flags & 0x10)
             normal_display_packet = sweep_point == 255 and bool(flags & 0x01)
+            # This key mirrors the metadata boundary used by the FPGA packetizer.
+            telemetry_configuration = (tone_hz, flags, rate_hz, sweep_point)
+            configuration_changed = (
+                stream.telemetry_configuration != telemetry_configuration
+            )
+            if configuration_changed:
+                stream.ring.clear()
+                stream.lost_samples = 0
+                stream.expected_sequence = None
+                stream.display_expected_timestamp = None
+                stream.hardware_drop_baseline = hardware_dropped
+                stream.hardware_dropped = 0
+                stream.telemetry_configuration = telemetry_configuration
             if sweep_active and not self.sweep_active:
                 for item in self.modes:
                     item.response.clear()
                     item.active_measurement_point = 255
             self.sweep_active = sweep_active
+            sample_gap = 0
             if stream.expected_sequence is not None:
                 sample_gap = (first_sample_sequence - stream.expected_sequence) & 0xFFFFFFFF
-                if 0 < sample_gap < 0x80000000:
-                    stream.lost_samples += sample_gap
+            if 0 < sample_gap < 0x80000000:
+                stream.lost_samples += sample_gap
             stream.expected_sequence = (first_sample_sequence + len(values)) & 0xFFFFFFFF
-            if normal_display_packet and mode_state.display_tone_hz and (
-                tone_hz != mode_state.display_tone_hz or
-                (flags & 0xE1) != (mode_state.display_flags & 0xE1)
-            ):
-                mode_state.input.ring.clear()
-                mode_state.output.ring.clear()
-                mode_state.input.display_expected_timestamp = None
-                mode_state.output.display_expected_timestamp = None
             if normal_display_packet and stream.display_expected_timestamp is not None and rate_hz > 0:
                 timestamp_gap = abs(first_timestamp - stream.display_expected_timestamp)
                 if timestamp_gap > 4 * TIMEBASE_HZ / rate_hz:
@@ -571,7 +579,17 @@ class TelemetryState:
             stream.rate_hz = rate_hz
             stream.packets += 1
             stream.samples += len(values)
-            stream.hardware_dropped = hardware_dropped
+            if stream.hardware_drop_baseline is None:
+                stream.hardware_drop_baseline = hardware_dropped
+                hardware_drop_delta = 0
+            else:
+                hardware_drop_delta = (
+                    hardware_dropped - stream.hardware_drop_baseline
+                ) & 0xFFFFFFFF
+            if hardware_drop_delta >= 0x80000000:
+                stream.hardware_drop_baseline = hardware_dropped
+                hardware_drop_delta = 0
+            stream.hardware_dropped = hardware_drop_delta
             stream.last_timestamp = first_timestamp
             mode_state.flags = flags
             mode_state.tone_hz = tone_hz
