@@ -20,7 +20,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-. (Join-Path $PSScriptRoot "scripts\common.ps1")
+. (Join-Path $PSScriptRoot "00_common.ps1")
 
 function Get-DirectedBroadcastAddress {
     param(
@@ -38,8 +38,9 @@ function Get-DirectedBroadcastAddress {
     return ($broadcast -join ".")
 }
 
-$dashboardPath = Join-Path $PSScriptRoot "shared_cascade_version\ethernet\dashboard.py"
-$logDir = Join-Path $PSScriptRoot "logs"
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$dashboardPath = Join-Path $repoRoot "shared_cascade_version\ethernet\dashboard.py"
+$logDir = Join-Path $repoRoot "logs"
 $logPath = Join-Path $logDir ("start_dashboard_{0}.log" -f (Get-Date -Format "yyyyMMdd_HHmmss_fff"))
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null

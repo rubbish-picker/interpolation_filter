@@ -58,8 +58,9 @@ powershell -ExecutionPolicy Bypass -File shared_cascade_version\sim\run_regressi
 Run core synthesis and both complete implementations:
 
 ```powershell
-.\national_final_workflow.ps1 core-reports
-.\national_final_workflow.ps1 board-reports
+.\scripts\11_synthesize_shared_core.ps1
+.\scripts\build_tft.ps1
+.\scripts\13_build_ad_da_bitstream.ps1
 ```
 
 Generated board images:
@@ -74,10 +75,10 @@ clock, preserving the 48 kHz/128x throughput margin.
 The repository-root PowerShell entry point for this branch is:
 
 ```powershell
-.\national_final_workflow.ps1 sim
-.\national_final_workflow.ps1 build
-.\national_final_workflow.ps1 program
-.\national_final_workflow.ps1 dashboard
+.\scripts\10_run_shared_sim.ps1
+.\scripts\build_tft.ps1
+.\scripts\program_tft.ps1
+.\scripts\start_dashboard.ps1
 ```
 
 `program` always stops for manual board power-on before opening the JTAG target.
@@ -85,9 +86,9 @@ The repository-root PowerShell entry point for this branch is:
 For the final demonstration, the repository-root programming shortcut is:
 
 ```powershell
-.\program_final.ps1
-.\program_final.ps1 -Rebuild
-.\program_final.ps1 -CheckOnly
+.\scripts\program_tft.ps1
+.\scripts\rebuild_and_program_tft.ps1
+.\scripts\program_tft.ps1 -CheckOnly
 ```
 
 The default command programs the verified existing image. `-Rebuild` runs the
@@ -105,7 +106,7 @@ See `ethernet/README.md` for cabling, UDP, dashboard, and sweep operation.
 Program the volatile TFT/DAC image:
 
 ```powershell
-.\program_final.ps1
+.\scripts\program_tft.ps1
 ```
 
 The copied TFT wrapper retains its existing behavior, including entering the

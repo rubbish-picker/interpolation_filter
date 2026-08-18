@@ -44,7 +44,7 @@ If local install paths differ, update these constants in
 Run the complete offline main-branch workflow from the repository root:
 
 ```powershell
-.\fpga_workflow.ps1 all
+.\scripts\rebuild_and_program_tft.ps1
 ```
 
 This runs RTL simulation, six-core implementation and SDF regression, board
@@ -53,12 +53,11 @@ board. Run programming separately so the script can stop and wait for manual
 power-on:
 
 ```powershell
-.\fpga_workflow.ps1 program
+.\scripts\program_tft.ps1
 ```
 
-Use `.\fpga_workflow.ps1 help` to list every independent action. The underlying
-single-purpose scripts are in `scripts/`. Their Chinese usage documentation is
-in `scripts/README.md`.
+All user-facing entry points are in `scripts/`; see `scripts/README.md` for the
+current shared-cascade workflow and the separately identified legacy workflow.
 
 ### 1. Regenerate Coefficients
 

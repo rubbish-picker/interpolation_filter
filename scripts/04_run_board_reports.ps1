@@ -3,7 +3,7 @@ param(
     [string]$Target = "both"
 )
 
-. (Join-Path $PSScriptRoot "common.ps1")
+. (Join-Path $PSScriptRoot "00_common.ps1")
 
 if ($Target -eq "board" -or $Target -eq "both") {
     Write-Step "Board AD/DA implementation reports"

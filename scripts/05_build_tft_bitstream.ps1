@@ -1,4 +1,4 @@
-. (Join-Path $PSScriptRoot "common.ps1")
+. (Join-Path $PSScriptRoot "00_common.ps1")
 
 $tcl = Join-Path $script:FpgaDir "run_tft_impl.tcl"
 $bit = Join-Path $script:FpgaDir "interpolation_filter_tft_top.bit"

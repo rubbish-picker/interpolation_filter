@@ -33,7 +33,7 @@
 6. 烧录统一位流后运行：
 
 ```powershell
-.\start_dashboard.ps1
+.\scripts\start_dashboard.ps1
 ```
 
 浏览器地址为 `http://127.0.0.1:8011/`。运行日志保存在
@@ -43,15 +43,15 @@
 可以使用 `-Demo`：
 
 ```powershell
-.\start_dashboard.ps1 -HttpPort 8011
-.\start_dashboard.ps1 -Demo
+.\scripts\start_dashboard.ps1 -HttpPort 8011
+.\scripts\start_dashboard.ps1 -Demo
 ```
 
 启动脚本默认固定使用 `%USERPROFILE%\.conda\envs\pytorch\python.exe`，不受当前激活的
 Conda 环境影响。如需使用其他 Python 3，可显式传入完整路径：
 
 ```powershell
-.\start_dashboard.ps1 -PythonExe C:\path\to\python.exe
+.\scripts\start_dashboard.ps1 -PythonExe C:\path\to\python.exe
 ```
 
 USB 转网口对 FPGA 协议透明。FPGA 使用源地址 `192.168.1.50`、源/目的 UDP
@@ -66,12 +66,12 @@ USB 转网口对 FPGA 协议透明。FPGA 使用源地址 `192.168.1.50`、源/�
 统一位流默认进入普通模式。构建并烧录：
 
 ```powershell
-.\program_final.ps1
+.\scripts\program_tft.ps1
 ```
 
-需要重新实现并烧录时使用 `.\program_final.ps1 -Rebuild`；只检查现场位流及 SHA256
-而不连接 JTAG 时使用 `.\program_final.ps1 -CheckOnly`。每次运行的记录保存在仓库根目录
-`logs/program_final_*.log`。
+需要重新实现并烧录时使用 `.\scripts\rebuild_and_program_tft.ps1`；只检查现场位流及 SHA256
+而不连接 JTAG 时使用 `.\scripts\program_tft.ps1 -CheckOnly`。每次运行的记录保存在仓库根目录
+`logs/program_tft_*.log`。
 
 矩阵键盘第二排最右键为普通/扫频切换键，建议在实物上贴 `SWEEP` 标签：
 
@@ -134,5 +134,5 @@ DAC 和示波器自动恢复。
 Ethernet 帧使用标准 IPv4 头校验和和 CRC32 FCS。协议测试会随六模式回归一起运行：
 
 ```powershell
-.\national_final_workflow.ps1 sim
+.\scripts\10_run_shared_sim.ps1
 ```

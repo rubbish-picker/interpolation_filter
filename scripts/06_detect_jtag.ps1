@@ -1,4 +1,4 @@
-. (Join-Path $PSScriptRoot "common.ps1")
+. (Join-Path $PSScriptRoot "00_common.ps1")
 
 Write-Step "JTAG detection"
 & (Join-Path $script:FpgaDir "detect_jtag.ps1")

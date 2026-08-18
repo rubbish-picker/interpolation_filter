@@ -2,7 +2,7 @@ param(
     [switch]$GenerateNetlists
 )
 
-. (Join-Path $PSScriptRoot "common.ps1")
+. (Join-Path $PSScriptRoot "00_common.ps1")
 
 if ($GenerateNetlists) {
     & (Join-Path $PSScriptRoot "02_run_core_impl.ps1")

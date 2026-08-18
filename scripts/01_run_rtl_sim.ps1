@@ -2,7 +2,7 @@ param(
     [switch]$KeepConsoleOutput
 )
 
-. (Join-Path $PSScriptRoot "common.ps1")
+. (Join-Path $PSScriptRoot "00_common.ps1")
 
 $iverilog = Resolve-Executable -Name "iverilog.exe" -EnvironmentVariable "IVERILOG_EXE" -Candidates @("C:\iverilog\bin\iverilog.exe")
 $vvp = Resolve-Executable -Name "vvp.exe" -EnvironmentVariable "VVP_EXE" -Candidates @("C:\iverilog\bin\vvp.exe")

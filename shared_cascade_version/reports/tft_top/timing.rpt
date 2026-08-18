@@ -1,7 +1,7 @@
 Copyright 1986-2018 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2018.1 (win64) Build 2188600 Wed Apr  4 18:40:38 MDT 2018
-| Date         : Sat Aug 15 00:57:54 2026
+| Date         : Tue Aug 18 16:22:38 2026
 | Host         : uid109 running 64-bit major release  (build 9200)
 | Command      : report_timing_summary -file C:/Users/27940/Desktop/math/interpolation_filter/shared_cascade_version/reports/tft_top/timing.rpt
 | Design       : interpolation_filter_tft_top
@@ -25,11 +25,11 @@ Timing Summary Report
   Ignore I/O Paths                           :  No
   Timing Early Launch at Borrowing Latches   :  false
 
-  Corner  Analyze    Analyze
-  Name    Max Paths  Min Paths
-  ------  ---------  ---------
-  Slow    Yes        Yes
-  Fast    Yes        Yes
+  Corner  Analyze    Analyze    
+  Name    Max Paths  Min Paths  
+  ------  ---------  ---------  
+  Slow    Yes        Yes        
+  Fast    Yes        Yes        
 
 
 
@@ -124,9 +124,9 @@ Table of Contents
 | ---------------------
 ------------------------------------------------------------------------------------------------
 
-    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints
-    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------
-      6.995        0.000                      0                23592        0.022        0.000                      0                23592        9.500        0.000                       0                  8007
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+      6.995        0.000                      0                23592        0.022        0.000                      0                23592        9.500        0.000                       0                  8007  
 
 
 All user specified timing constraints are met.
@@ -139,11 +139,11 @@ All user specified timing constraints are met.
 
 Clock             Waveform(ns)       Period(ns)      Frequency(MHz)
 -----             ------------       ----------      --------------
-clk               {0.000 25.000}     50.000          20.000
-  mmcm_clk25_raw  {0.000 20.000}     40.000          25.000
-  mmcm_clk50_raw  {0.000 10.000}     20.000          50.000
-  mmcm_clkfb_raw  {0.000 25.000}     50.000          20.000
-rgmii_rx_clk      {0.000 20.000}     40.000          25.000
+clk               {0.000 25.000}     50.000          20.000          
+  mmcm_clk25_raw  {0.000 20.000}     40.000          25.000          
+  mmcm_clk50_raw  {0.000 10.000}     20.000          50.000          
+  mmcm_clkfb_raw  {0.000 25.000}     50.000          20.000          
+rgmii_rx_clk      {0.000 20.000}     40.000          25.000          
 
 
 ------------------------------------------------------------------------------------------------
@@ -151,13 +151,13 @@ rgmii_rx_clk      {0.000 20.000}     40.000          25.000
 | -----------------
 ------------------------------------------------------------------------------------------------
 
-Clock                 WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints
------                 -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------
-clk                                                                                                                                                                15.000        0.000                       0                     1
-  mmcm_clk25_raw       31.369        0.000                      0                 1160        0.106        0.000                      0                 1160       19.500        0.000                       0                   395
-  mmcm_clk50_raw        6.995        0.000                      0                22078        0.022        0.000                      0                22078        9.500        0.000                       0                  7425
-  mmcm_clkfb_raw                                                                                                                                                   48.408        0.000                       0                     3
-rgmii_rx_clk           34.372        0.000                      0                  354        0.174        0.000                      0                  354       19.500        0.000                       0                   183
+Clock                 WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+-----                 -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+clk                                                                                                                                                                15.000        0.000                       0                     1  
+  mmcm_clk25_raw       31.369        0.000                      0                 1160        0.106        0.000                      0                 1160       19.500        0.000                       0                   395  
+  mmcm_clk50_raw        6.995        0.000                      0                22078        0.022        0.000                      0                22078        9.500        0.000                       0                  7425  
+  mmcm_clkfb_raw                                                                                                                                                   48.408        0.000                       0                     3  
+rgmii_rx_clk           34.372        0.000                      0                  354        0.174        0.000                      0                  354       19.500        0.000                       0                   183  
 
 
 ------------------------------------------------------------------------------------------------
@@ -165,8 +165,8 @@ rgmii_rx_clk           34.372        0.000                      0               
 | -----------------
 ------------------------------------------------------------------------------------------------
 
-From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints
-----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------
+From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
 
 
 ------------------------------------------------------------------------------------------------
@@ -174,8 +174,8 @@ From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS
 | -----------------------
 ------------------------------------------------------------------------------------------------
 
-Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints
-----------    ----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------
+Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------    ----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
 
 
 ------------------------------------------------------------------------------------------------
@@ -232,7 +232,7 @@ Slack (MET) :             31.369ns  (required time - arrival time)
   Data Path Delay:        8.744ns  (logic 0.799ns (9.137%)  route 7.946ns (90.863%))
   Logic Levels:           4  (LUT3=1 LUT5=3)
   Clock Path Skew:        0.118ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    -0.796ns = ( 39.204 - 40.000 )
+    Destination Clock Delay (DCD):    -0.796ns = ( 39.204 - 40.000 ) 
     Source Clock Delay      (SCD):    -0.572ns
     Clock Pessimism Removal (CPR):    0.343ns
   Clock Uncertainty:      0.036ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
@@ -243,7 +243,7 @@ Slack (MET) :             31.369ns  (required time - arrival time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock mmcm_clk25_raw rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     Y18                                               0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         1.427     1.427 r  clk_IBUF_inst/O
@@ -269,7 +269,7 @@ Slack (MET) :             31.369ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
 
                          (clock mmcm_clk25_raw rise edge)
-                                                     40.000    40.000 r
+                                                     40.000    40.000 r  
     Y18                                               0.000    40.000 r  clk (IN)
                          net (fo=0)                   0.000    40.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         1.361    41.361 r  clk_IBUF_inst/O
@@ -280,14 +280,14 @@ Slack (MET) :             31.369ns  (required time - arrival time)
     BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.077    37.738 r  u_clk25_bufg/O
                          net (fo=393, routed)         1.466    39.204    u_udp_packetizer/clk25
     SLICE_X7Y114         FDRE                                         r  u_udp_packetizer/tx_first_timestamp_reg[57]/C
-                         clock pessimism              0.343    39.546
-                         clock uncertainty           -0.036    39.510
+                         clock pessimism              0.343    39.546    
+                         clock uncertainty           -0.036    39.510    
     SLICE_X7Y114         FDRE (Setup_fdre_C_D)        0.032    39.542    u_udp_packetizer/tx_first_timestamp_reg[57]
   -------------------------------------------------------------------
-                         required time                         39.542
-                         arrival time                          -8.173
+                         required time                         39.542    
+                         arrival time                          -8.173    
   -------------------------------------------------------------------
-                         slack                                 31.369
+                         slack                                 31.369    
 
 
 
@@ -304,7 +304,7 @@ Slack (MET) :             0.106ns  (arrival time - required time)
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (mmcm_clk25_raw rise@0.000ns - mmcm_clk25_raw rise@0.000ns)
   Data Path Delay:        0.346ns  (logic 0.141ns (40.742%)  route 0.205ns (59.258%))
-  Logic Levels:           0
+  Logic Levels:           0  
   Clock Path Skew:        0.057ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    -0.779ns
     Source Clock Delay      (SCD):    -0.582ns
@@ -313,7 +313,7 @@ Slack (MET) :             0.106ns  (arrival time - required time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock mmcm_clk25_raw rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     Y18                                               0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         0.264     0.264 r  clk_IBUF_inst/O
@@ -331,7 +331,7 @@ Slack (MET) :             0.106ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
 
                          (clock mmcm_clk25_raw rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     Y18                                               0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         0.452     0.452 r  clk_IBUF_inst/O
@@ -342,14 +342,14 @@ Slack (MET) :             0.106ns  (arrival time - required time)
     BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.029    -1.651 r  u_clk25_bufg/O
                          net (fo=393, routed)         0.872    -0.779    u_udp_packetizer/clk25
     RAMB18_X0Y37         RAMB18E1                                     r  u_udp_packetizer/output_sample_memory_reg/CLKARDCLK
-                         clock pessimism              0.253    -0.525
+                         clock pessimism              0.253    -0.525    
     RAMB18_X0Y37         RAMB18E1 (Hold_ramb18e1_CLKARDCLK_ADDRARDADDR[7])
                                                       0.183    -0.342    u_udp_packetizer/output_sample_memory_reg
   -------------------------------------------------------------------
-                         required time                          0.342
-                         arrival time                          -0.236
+                         required time                          0.342    
+                         arrival time                          -0.236    
   -------------------------------------------------------------------
-                         slack                                  0.106
+                         slack                                  0.106    
 
 
 
@@ -393,7 +393,7 @@ Slack (MET) :             6.995ns  (required time - arrival time)
   Data Path Delay:        12.702ns  (logic 8.217ns (64.692%)  route 4.485ns (35.308%))
   Logic Levels:           18  (CARRY4=15 DSP48E1=1 LUT2=1 LUT3=1)
   Clock Path Skew:        -0.080ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    -1.019ns = ( 18.981 - 20.000 )
+    Destination Clock Delay (DCD):    -1.019ns = ( 18.981 - 20.000 ) 
     Source Clock Delay      (SCD):    -0.538ns
     Clock Pessimism Removal (CPR):    0.402ns
   Clock Uncertainty:      0.036ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
@@ -404,7 +404,7 @@ Slack (MET) :             6.995ns  (required time - arrival time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock mmcm_clk50_raw rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     Y18                                               0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         1.427     1.427 r  clk_IBUF_inst/O
@@ -475,7 +475,7 @@ Slack (MET) :             6.995ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
 
                          (clock mmcm_clk50_raw rise edge)
-                                                     20.000    20.000 r
+                                                     20.000    20.000 r  
     Y18                                               0.000    20.000 r  clk (IN)
                          net (fo=0)                   0.000    20.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         1.361    21.361 r  clk_IBUF_inst/O
@@ -486,14 +486,14 @@ Slack (MET) :             6.995ns  (required time - arrival time)
     BUFGCTRL_X0Y1        BUFG (Prop_bufg_I_O)         0.077    17.738 r  u_clk50_bufg/O
                          net (fo=7426, routed)        1.243    18.981    u_core/u_fir/clk50
     SLICE_X30Y91         FDRE                                         r  u_core/u_fir/pending_output_reg[6]/C
-                         clock pessimism              0.402    19.382
-                         clock uncertainty           -0.036    19.346
+                         clock pessimism              0.402    19.382    
+                         clock uncertainty           -0.036    19.346    
     SLICE_X30Y91         FDRE (Setup_fdre_C_D)       -0.187    19.159    u_core/u_fir/pending_output_reg[6]
   -------------------------------------------------------------------
-                         required time                         19.159
-                         arrival time                         -12.164
+                         required time                         19.159    
+                         arrival time                         -12.164    
   -------------------------------------------------------------------
-                         slack                                  6.995
+                         slack                                  6.995    
 
 
 
@@ -519,7 +519,7 @@ Slack (MET) :             0.022ns  (arrival time - required time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock mmcm_clk50_raw rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     Y18                                               0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         0.264     0.264 r  clk_IBUF_inst/O
@@ -545,7 +545,7 @@ Slack (MET) :             0.022ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
 
                          (clock mmcm_clk50_raw rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     Y18                                               0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
     Y18                  IBUF (Prop_ibuf_I_O)         0.452     0.452 r  clk_IBUF_inst/O
@@ -556,13 +556,13 @@ Slack (MET) :             0.022ns  (arrival time - required time)
     BUFGCTRL_X0Y1        BUFG (Prop_bufg_I_O)         0.029    -1.651 r  u_clk50_bufg/O
                          net (fo=7426, routed)        0.922    -0.729    u_core/clk50
     SLICE_X8Y100         FDRE                                         r  u_core/telemetry_output_time_fp_reg[8]/C
-                         clock pessimism              0.502    -0.227
+                         clock pessimism              0.502    -0.227    
     SLICE_X8Y100         FDRE (Hold_fdre_C_D)         0.134    -0.093    u_core/telemetry_output_time_fp_reg[8]
   -------------------------------------------------------------------
-                         required time                          0.093
-                         arrival time                          -0.071
+                         required time                          0.093    
+                         arrival time                          -0.071    
   -------------------------------------------------------------------
-                         slack                                  0.022
+                         slack                                  0.022    
 
 
 
@@ -629,7 +629,7 @@ Slack (MET) :             34.372ns  (required time - arrival time)
   Data Path Delay:        5.717ns  (logic 1.218ns (21.305%)  route 4.499ns (78.695%))
   Logic Levels:           7  (LUT4=2 LUT5=2 LUT6=3)
   Clock Path Skew:        0.053ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    4.771ns = ( 44.771 - 40.000 )
+    Destination Clock Delay (DCD):    4.771ns = ( 44.771 - 40.000 ) 
     Source Clock Delay      (SCD):    4.897ns
     Clock Pessimism Removal (CPR):    0.178ns
   Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
@@ -641,7 +641,7 @@ Slack (MET) :             34.372ns  (required time - arrival time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock rgmii_rx_clk rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     D17                                               0.000     0.000 r  rgmii_rxc (IN)
                          net (fo=0)                   0.000     0.000    rgmii_rxc
     D17                  IBUF (Prop_ibuf_I_O)         1.426     1.426 r  rgmii_rxc_IBUF_inst/O
@@ -670,7 +670,7 @@ Slack (MET) :             34.372ns  (required time - arrival time)
   -------------------------------------------------------------------    -------------------
 
                          (clock rgmii_rx_clk rise edge)
-                                                     40.000    40.000 r
+                                                     40.000    40.000 r  
     D17                                               0.000    40.000 r  rgmii_rxc (IN)
                          net (fo=0)                   0.000    40.000    rgmii_rxc
     D17                  IBUF (Prop_ibuf_I_O)         1.360    41.360 r  rgmii_rxc_IBUF_inst/O
@@ -678,14 +678,14 @@ Slack (MET) :             34.372ns  (required time - arrival time)
     BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.077    43.301 r  rgmii_rxc_IBUF_BUFG_inst/O
                          net (fo=182, routed)         1.470    44.771    u_udp_control_rx/CLK
     SLICE_X2Y100         FDRE                                         r  u_udp_control_rx/header_valid_reg/C
-                         clock pessimism              0.178    44.949
-                         clock uncertainty           -0.035    44.914
+                         clock pessimism              0.178    44.949    
+                         clock uncertainty           -0.035    44.914    
     SLICE_X2Y100         FDRE (Setup_fdre_C_D)        0.072    44.986    u_udp_control_rx/header_valid_reg
   -------------------------------------------------------------------
-                         required time                         44.986
-                         arrival time                         -10.614
+                         required time                         44.986    
+                         arrival time                         -10.614    
   -------------------------------------------------------------------
-                         slack                                 34.372
+                         slack                                 34.372    
 
 
 
@@ -702,7 +702,7 @@ Slack (MET) :             0.174ns  (arrival time - required time)
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (rgmii_rx_clk rise@0.000ns - rgmii_rx_clk rise@0.000ns)
   Data Path Delay:        0.272ns  (logic 0.141ns (51.901%)  route 0.131ns (48.099%))
-  Logic Levels:           0
+  Logic Levels:           0  
   Clock Path Skew:        0.039ns (DCD - SCD - CPR)
     Destination Clock Delay (DCD):    2.206ns
     Source Clock Delay      (SCD):    1.680ns
@@ -711,7 +711,7 @@ Slack (MET) :             0.174ns  (arrival time - required time)
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
                          (clock rgmii_rx_clk rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     D17                                               0.000     0.000 r  rgmii_rxc (IN)
                          net (fo=0)                   0.000     0.000    rgmii_rxc
     D17                  IBUF (Prop_ibuf_I_O)         0.263     0.263 r  rgmii_rxc_IBUF_inst/O
@@ -726,7 +726,7 @@ Slack (MET) :             0.174ns  (arrival time - required time)
   -------------------------------------------------------------------    -------------------
 
                          (clock rgmii_rx_clk rise edge)
-                                                      0.000     0.000 r
+                                                      0.000     0.000 r  
     D17                                               0.000     0.000 r  rgmii_rxc (IN)
                          net (fo=0)                   0.000     0.000    rgmii_rxc
     D17                  IBUF (Prop_ibuf_I_O)         0.451     0.451 r  rgmii_rxc_IBUF_inst/O
@@ -734,13 +734,13 @@ Slack (MET) :             0.174ns  (arrival time - required time)
     BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.029     1.345 r  rgmii_rxc_IBUF_BUFG_inst/O
                          net (fo=182, routed)         0.861     2.207    u_udp_control_rx/CLK
     SLICE_X2Y94          FDRE                                         r  u_udp_control_rx/config_frequency_hz_reg[0]/C
-                         clock pessimism             -0.488     1.719
+                         clock pessimism             -0.488     1.719    
     SLICE_X2Y94          FDRE (Hold_fdre_C_D)         0.059     1.778    u_udp_control_rx/config_frequency_hz_reg[0]
   -------------------------------------------------------------------
-                         required time                         -1.778
-                         arrival time                           1.951
+                         required time                         -1.778    
+                         arrival time                           1.951    
   -------------------------------------------------------------------
-                         slack                                  0.174
+                         slack                                  0.174    
 
 
 
